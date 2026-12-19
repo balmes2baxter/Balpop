@@ -117,6 +117,10 @@ window.HyperPulseEngine = (function () {
   let arenaZoom = 1;
   let flashAlpha = 0;
   let flashColor = '#ffffff';
+  let damageVignette = 0;   // Bold pulsing crimson damage border around arena
+  let impactMarker = null;  // { x, y, life, fatal } unmistakable red X crash starburst
+  let dyingTimer = 0;       // 0.55s dramatic death reveal before Game Over modal
+  let pendingGameOver = null;
 
   let revivedOnce = false;
   let runStats = { orbs: 0, grazes: 0, kills: 0, overdrives: 0 };
@@ -426,30 +430,46 @@ window.HyperPulseEngine = (function () {
     }
   }
 
-  function takeHit() {
+  function takeHit(hx = null, hy = null) {
     if (player.invuln > 0) return;
+    const ix = hx !== null ? (player.x + hx) / 2 : player.x;
+    const iy = hy !== null ? (player.y + hy) / 2 : player.y;
+
     if (player.shields > 0) {
       player.shields--;
-      player.invuln = 1.6 + mods.invulnBonus;
-      hitstop = 0.04;
-      flashAlpha = 0.28;
-      flashColor = '#00f0ff';
+      player.invuln = 1.65 + mods.invulnBonus;
+      hitstop = 0.09;
+      flashAlpha = 0.42;
+      flashColor = '#ff1e4d';
+      damageVignette = 1.0;
+      impactMarker = { x: ix, y: iy, life: 1.0, fatal: false };
+      kickArenaPulse(1.048, 0.32, 16);
       window.AudioEngine.shieldBreak();
-      spawnExplosionFX(player.x, player.y, '#00f0ff', true);
-      hazards = hazards.filter((h) => Math.hypot(h.x - player.x, h.y - player.y) > 145);
-      spawnPopup(player.x, player.y - 26, '🛡️ ¡BURBUJA ESCUDO!', '#67e8f9', 19);
+      spawnExplosionFX(ix, iy, '#ff1e4d', true);
+      spawnRing(player.x, player.y, 14, 150, '#00f0ff', 7, 0.18, 0.22);
+      hazards = hazards.filter((h) => Math.hypot(h.x - player.x, h.y - player.y) > 155);
+      spawnPopup(ix, iy - 28, '⚠️ ¡GOLPE! ESCUDO ROTO', '#ff4d6d', 20);
       return;
     }
 
-    state = 'gameover';
-    flashAlpha = 0.42;
-    flashColor = '#ff3864';
-    spawnExplosionFX(player.x, player.y, '#ff3864', true);
-    spawnBubbleBurst(player.x, player.y, [skin.color, '#ff3864', '#fde047', '#ffffff'], 34, {
-      speedMin: 100, speedMax: 360, rMin: 6, rMax: 16, hollowRatio: 0.7
+    // Fatal bad hit: 0.55s dramatic freeze + red warning border + killer highlight BEFORE modal!
+    state = 'dying';
+    dyingTimer = 0.58;
+    hitstop = 0.11;
+    flashAlpha = 0.6;
+    flashColor = '#ff1744';
+    damageVignette = 1.35;
+    impactMarker = { x: ix, y: iy, life: 1.35, fatal: true };
+    kickArenaPulse(1.06, 0.45, 20);
+    spawnExplosionFX(ix, iy, '#ff1744', true);
+    spawnRing(ix, iy, 12, 190, '#ff1744', 9, 0.25, 0.2);
+    spawnRing(ix, iy, 6, 120, '#ffffff', 5, 0, 0.26);
+    spawnBubbleBurst(ix, iy, ['#ff1744', '#ff5252', '#fde047', '#ffffff'], 38, {
+      speedMin: 110, speedMax: 390, rMin: 6, rMax: 17, hollowRatio: 0.65
     });
+    spawnPopup(ix, iy - 28, '💥 ¡IMPACTO!', '#ff3864', 26);
     window.AudioEngine.gameOver();
-    callbacks.onGameOver && callbacks.onGameOver({
+    pendingGameOver = {
       score: Math.floor(score),
       wave,
       grazes: runStats.grazes,
@@ -457,7 +477,7 @@ window.HyperPulseEngine = (function () {
       kills: runStats.kills,
       overdrives: runStats.overdrives,
       canRevive: !revivedOnce
-    });
+    };
   }
 
   function revive() {
@@ -470,6 +490,10 @@ window.HyperPulseEngine = (function () {
     player.shields = Math.max(player.shields, 1);
     player.invuln = 2.6;
     empCharge = 100;
+    damageVignette = 0;
+    impactMarker = null;
+    dyingTimer = 0;
+    pendingGameOver = null;
     spawnRing(player.x, player.y, 18, 280, '#00f5a0', 8, 0.2, 0.2);
     spawnBubbleBurst(player.x, player.y, ['#00f5a0', '#00f0ff', '#ffffff'], 24, {
       speedMin: 100, speedMax: 300, rMin: 6, rMax: 15
@@ -487,6 +511,11 @@ window.HyperPulseEngine = (function () {
     if (arenaZoom > 1) arenaZoom = Math.max(1, arenaZoom - (arenaZoom - 1) * Math.min(1, dt * 12) - dt * 0.08);
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.8);
+    if (damageVignette > 0) damageVignette = Math.max(0, damageVignette - dt * 1.45);
+    if (impactMarker) {
+      impactMarker.life -= dt * 1.5;
+      if (impactMarker.life <= 0) impactMarker = null;
+    }
 
     // Update bubbles / rings / flashDiscs / arcs / popups always when not paused
     if (state !== 'paused') {
@@ -525,6 +554,22 @@ window.HyperPulseEngine = (function () {
         p.life -= dt * 1.2;
         if (p.life <= 0) popups.splice(i, 1);
       }
+    }
+
+    // Dramatic bad-hit reveal delay before opening Game Over modal
+    if (state === 'dying') {
+      if (hitstop > 0) {
+        hitstop = Math.max(0, hitstop - dt);
+        return;
+      }
+      dyingTimer -= dt;
+      if (dyingTimer <= 0) {
+        state = 'gameover';
+        const payload = pendingGameOver;
+        pendingGameOver = null;
+        if (payload && callbacks.onGameOver) callbacks.onGameOver(payload);
+      }
+      return;
     }
 
     if (state !== 'playing') return;
@@ -816,7 +861,7 @@ window.HyperPulseEngine = (function () {
           spawnPopup(h.x, h.y - 12, `💥 +${pts * 2}`, '#fde047', 18);
           continue;
         }
-        takeHit();
+        takeHit(h.x, h.y);
         if (state !== 'playing') return;
         continue;
       }
@@ -851,7 +896,7 @@ window.HyperPulseEngine = (function () {
         l.fireTime -= worldDt;
         const dist = l.horizontal ? Math.abs(player.y - l.pos) : Math.abs(player.x - l.pos);
         if (dist < player.r + 7 && player.invuln <= 0 && odActive <= 0) {
-          takeHit();
+          takeHit(l.horizontal ? player.x : l.pos, l.horizontal ? l.pos : player.y);
           if (state !== 'playing') return;
         } else if (!l.grazed && dist < player.r + 32 && player.invuln <= 0 && odActive <= 0) {
           l.grazed = true;
@@ -998,29 +1043,45 @@ window.HyperPulseEngine = (function () {
     }
     ctx.globalAlpha = 1;
 
-    // Lasers
+    // Lasers (Unmistakable red hazard strip + ⚠️ warning signs)
     for (let i = 0; i < lasers.length; i++) {
       const l = lasers[i];
       if (l.state === 'warn') {
-        const blink = 0.35 + Math.sin(clock * 28) * 0.3;
-        ctx.strokeStyle = `rgba(255, 56, 100, ${blink})`;
-        ctx.lineWidth = 2.5;
-        ctx.setLineDash([8, 8]);
+        const blink = 0.4 + Math.sin(clock * 32) * 0.35;
+        ctx.fillStyle = `rgba(255, 23, 68, ${blink * 0.16})`;
+        if (l.horizontal) ctx.fillRect(0, l.pos - 10, W, 20);
+        else ctx.fillRect(l.pos - 10, 0, 20, H);
+
+        ctx.strokeStyle = `rgba(255, 40, 80, ${blink})`;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([10, 8]);
         ctx.beginPath();
         if (l.horizontal) { ctx.moveTo(0, l.pos); ctx.lineTo(W, l.pos); }
         else { ctx.moveTo(l.pos, 0); ctx.lineTo(l.pos, H); }
         ctx.stroke();
         ctx.setLineDash([]);
+
+        // Warning icons at ends
+        ctx.font = '700 15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (l.horizontal) {
+          ctx.fillText('⚠️', 22, l.pos);
+          ctx.fillText('⚠️', W - 22, l.pos);
+        } else {
+          ctx.fillText('⚠️', l.pos, 22);
+          ctx.fillText('⚠️', l.pos, H - 22);
+        }
       } else {
-        ctx.strokeStyle = 'rgba(255, 56, 100, 0.35)';
-        ctx.lineWidth = 28;
+        ctx.strokeStyle = 'rgba(255, 23, 68, 0.42)';
+        ctx.lineWidth = 30;
         ctx.beginPath();
         if (l.horizontal) { ctx.moveTo(0, l.pos); ctx.lineTo(W, l.pos); }
         else { ctx.moveTo(l.pos, 0); ctx.lineTo(l.pos, H); }
         ctx.stroke();
 
-        ctx.strokeStyle = '#ff3864';
-        ctx.lineWidth = 13;
+        ctx.strokeStyle = '#ff1744';
+        ctx.lineWidth = 14;
         ctx.stroke();
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 4.5;
@@ -1139,46 +1200,96 @@ window.HyperPulseEngine = (function () {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.stroke();
-      // Glossy highlight bubble dot
+      // Glossy highlight bubble dot + friendly '+' sparkle
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(-rad * 0.32, -rad * 0.34, rad * 0.32, 0, Math.PI * 2);
+      ctx.arc(-rad * 0.32, -rad * 0.34, rad * 0.3, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(5, 8, 17, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-rad * 0.28, 0); ctx.lineTo(rad * 0.28, 0);
+      ctx.moveTo(0, -rad * 0.28); ctx.lineTo(0, rad * 0.28);
+      ctx.stroke();
       ctx.restore();
     }
 
-    // Hazards
+    // Hazards (ALL BAD = SHARP SPIKY CRIMSON SILHOUETTES — zero confusion with round good orbs!)
     for (let i = 0; i < hazards.length; i++) {
       const h = hazards[i];
       if (h.type === 'dart') {
-        drawGlow(ctx, h.x, h.y, 22, '#ff3864', 0.62);
+        drawGlow(ctx, h.x, h.y, 26, '#ff3864', 0.78);
         ctx.save();
         ctx.translate(h.x, h.y);
         ctx.rotate(Math.atan2(h.vy, h.vx));
-        ctx.fillStyle = '#ff3864';
+        // Sharp crimson warning streak tail
+        ctx.fillStyle = 'rgba(255, 23, 68, 0.35)';
         ctx.beginPath();
-        ctx.moveTo(14, 0); ctx.lineTo(-9, -8.5); ctx.lineTo(-5, 0); ctx.lineTo(-9, 8.5);
+        ctx.moveTo(-6, -5); ctx.lineTo(-24, 0); ctx.lineTo(-6, 5);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#ffe4e6';
-        ctx.beginPath(); ctx.arc(3, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+        // Jagged spearhead
+        ctx.fillStyle = '#ff1744';
+        ctx.strokeStyle = '#ffd6de';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(16, 0); ctx.lineTo(-9, -9.5); ctx.lineTo(-4, 0); ctx.lineTo(-9, 9.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
         ctx.restore();
       } else if (h.type === 'seeker') {
-        drawGlow(ctx, h.x, h.y, 26, '#fb923c', 0.72);
+        drawGlow(ctx, h.x, h.y, 30, '#ff3864', 0.8);
+        // Pulsing danger lock ring
+        ctx.strokeStyle = 'rgba(255, 56, 100, 0.6)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.r + 5 + Math.sin(clock * 16) * 2, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.save();
         ctx.translate(h.x, h.y);
         ctx.rotate(Math.atan2(h.vy, h.vx));
-        ctx.fillStyle = '#fb923c';
+        ctx.fillStyle = '#ff5722';
+        ctx.strokeStyle = '#ffebee';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(14, 0); ctx.lineTo(0, -10.5); ctx.lineTo(-10, 0); ctx.lineTo(0, 10.5);
+        ctx.moveTo(16, 0); ctx.lineTo(-2, -11); ctx.lineTo(-10, -5); ctx.lineTo(-5, 0); ctx.lineTo(-10, 5); ctx.lineTo(-2, 11);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#ffffff';
+        ctx.stroke();
+        ctx.fillStyle = '#14050a';
         ctx.beginPath(); ctx.arc(2, 0, 3.2, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       } else {
-        drawGlow(ctx, h.x, h.y, 28, '#ec4899', 0.72);
-        drawGlossyBubble(ctx, h.x, h.y, h.r, '#ec4899', false, 1);
+        // SPIKY ROTATING SAWBLADE MINE (100% distinct from round golden orbs!)
+        drawGlow(ctx, h.x, h.y, 32, '#ff3864', 0.85);
+        ctx.save();
+        ctx.translate(h.x, h.y);
+        ctx.rotate(clock * 3.8 + h.age);
+        const spikes = 8;
+        ctx.fillStyle = '#ff1744';
+        ctx.strokeStyle = '#ffd6de';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let k = 0; k < spikes * 2; k++) {
+          const rad = k % 2 === 0 ? h.r + 4.5 : h.r * 0.62;
+          const a = (k * Math.PI) / spikes;
+          if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Dark core + glowing red X
+        ctx.fillStyle = '#18040b';
+        ctx.beginPath(); ctx.arc(0, 0, h.r * 0.55, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ff5252';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-4, -4); ctx.lineTo(4, 4);
+        ctx.moveTo(4, -4); ctx.lineTo(-4, 4);
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
@@ -1197,7 +1308,7 @@ window.HyperPulseEngine = (function () {
     ctx.globalAlpha = 1;
 
     // Player + Bubble Trail + Bubble Shield
-    if (player && state !== 'gameover') {
+    if (player && state !== 'gameover' && state !== 'dying') {
       const trailCol = odActive > 0 ? '#ffb703' : skin.trail;
       for (let i = 0; i < player.trail.length; i++) {
         const pt = player.trail[i];
@@ -1253,12 +1364,63 @@ window.HyperPulseEngine = (function () {
       ctx.restore();
     }
 
+    // Unmistakable Bad-Hit Impact Crosshair Starburst
+    if (impactMarker) {
+      const m = impactMarker;
+      const a = Math.min(1, m.life);
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.globalAlpha = a;
+      // Jagged red crash star
+      ctx.rotate(clock * 5);
+      ctx.strokeStyle = '#ff1744';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      const pts = 10;
+      for (let k = 0; k < pts * 2; k++) {
+        const rad = (k % 2 === 0 ? 44 : 18) * (1.25 - a * 0.25);
+        const ang = (k * Math.PI) / pts;
+        if (k === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+        else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255, 23, 68, 0.28)';
+      ctx.fill();
+      ctx.stroke();
+
+      // Bold white-red X at exact collision point
+      ctx.rotate(-clock * 5);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(-14, -14); ctx.lineTo(14, 14);
+      ctx.moveTo(14, -14); ctx.lineTo(-14, 14);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Full-screen subtle flash
     if (flashAlpha > 0) {
       ctx.fillStyle = flashColor;
       ctx.globalAlpha = flashAlpha;
       ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1;
+    }
+
+    // UNMISTAKABLE CRIMSON DAMAGE BORDER VIGNETTE ON BAD HIT
+    if (damageVignette > 0) {
+      const dv = Math.min(1, damageVignette);
+      const borderW = 24;
+      ctx.save();
+      ctx.globalAlpha = dv * 0.85;
+      ctx.strokeStyle = '#ff1744';
+      ctx.lineWidth = borderW;
+      ctx.strokeRect(borderW / 2, borderW / 2, W - borderW, H - borderW);
+      ctx.globalAlpha = dv * 0.32;
+      ctx.strokeStyle = '#ff5252';
+      ctx.lineWidth = borderW * 2.2;
+      ctx.strokeRect(0, 0, W, H);
+      ctx.restore();
     }
 
     // Paused overlay
@@ -1382,6 +1544,10 @@ window.HyperPulseEngine = (function () {
     hitstop = 0;
     arenaZoom = 1.03;
     flashAlpha = 0;
+    damageVignette = 0;
+    impactMarker = null;
+    dyingTimer = 0;
+    pendingGameOver = null;
     revivedOnce = false;
     runStats = { orbs: 0, grazes: 0, kills: 0, overdrives: 0 };
 

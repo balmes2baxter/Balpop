@@ -106,8 +106,9 @@ window.AudioEngine = (function () {
     stopMusic,
     click() { tone(520, 0.05, 'triangle', 0.08, 690); },
     orb(mult = 1) {
-      const f = 430 + Math.min(mult, 12) * 42;
-      tone(f, 0.1, 'sine', 0.12, f * 1.28);
+      const f = 500 + Math.min(mult, 12) * 48;
+      tone(f * 0.72, 0.055, 'sine', 0.12, f * 1.45); // bubbly pop
+      setTimeout(() => tone(f * 1.25, 0.1, 'triangle', 0.1, f * 1.55), 32);
     },
     graze() {
       tone(920, 0.065, 'square', 0.045, 1320);
@@ -125,10 +126,13 @@ window.AudioEngine = (function () {
       tone(280, 0.1, 'square', 0.09, 520);
     },
     shieldBreak() {
-      tone(620, 0.18, 'sawtooth', 0.13, 180);
+      // Sharp unmistakable bad-hit crunch + shield crack
+      tone(155, 0.22, 'sawtooth', 0.2, 68);
+      tone(640, 0.16, 'square', 0.1, 170);
+      setTimeout(() => tone(120, 0.18, 'sawtooth', 0.14, 55), 75);
     },
     powerup() {
-      [523, 659, 784].forEach((f, i) => setTimeout(() => tone(f, 0.12, 'sine', 0.12), i * 50));
+      [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.11, 'sine', 0.12), i * 42));
     },
     bossHit() {
       tone(190, 0.18, 'sawtooth', 0.14, 95);
@@ -143,8 +147,10 @@ window.AudioEngine = (function () {
       setTimeout(() => tone(880, 0.16, 'sine', 0.14), 65);
     },
     gameOver() {
-      tone(300, 0.2, 'sawtooth', 0.12, 190);
-      setTimeout(() => tone(190, 0.35, 'sawtooth', 0.12, 95), 170);
+      // Heavy unmistakable bad-collision alarm buzz + low boom
+      tone(145, 0.24, 'sawtooth', 0.22, 58);
+      tone(220, 0.18, 'square', 0.13, 92);
+      setTimeout(() => tone(115, 0.38, 'sawtooth', 0.2, 44), 130);
     }
   };
 })();
