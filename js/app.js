@@ -56,6 +56,20 @@
   const lbSubtitle = document.getElementById('lb-subtitle');
   const lbList = document.getElementById('lb-list');
   const lbMeSticky = document.getElementById('lb-me-sticky');
+  const lbDrawer = document.getElementById('lb-drawer');
+  const lbDrawerBackdrop = document.getElementById('lb-drawer-backdrop');
+
+  function openLeaderboardDrawer() {
+    if (Engine.getState() === 'playing') Engine.togglePause();
+    renderLeaderboard();
+    renderMiniMissions();
+    lbDrawer.classList.add('open');
+    lbDrawerBackdrop.classList.remove('hidden');
+  }
+  function closeLeaderboardDrawer() {
+    lbDrawer.classList.remove('open');
+    lbDrawerBackdrop.classList.add('hidden');
+  }
 
   const miniMissionsList = document.getElementById('mini-missions-list');
   const upgradesGrid = document.getElementById('upgrades-grid');
@@ -474,8 +488,21 @@
   });
 
   // Wire Events
-  navBtns.forEach((b) => b.addEventListener('click', () => { Audio.click(); switchTab(b.dataset.tab); }));
-  document.getElementById('btn-goto-missions').addEventListener('click', () => { Audio.click(); switchTab('missions'); });
+  document.getElementById('btn-brand-home').addEventListener('click', () => { Audio.click(); closeLeaderboardDrawer(); switchTab('play'); });
+  document.getElementById('btn-open-lb').addEventListener('click', () => { Audio.click(); openLeaderboardDrawer(); });
+  document.getElementById('btn-rank-pill').addEventListener('click', () => { Audio.click(); openLeaderboardDrawer(); });
+  document.getElementById('btn-close-lb').addEventListener('click', () => { Audio.click(); closeLeaderboardDrawer(); });
+  lbDrawerBackdrop.addEventListener('click', closeLeaderboardDrawer);
+  window.addEventListener('keydown', (e) => { if (e.code === 'Escape') closeLeaderboardDrawer(); });
+  document.getElementById('go-open-lb').addEventListener('click', () => {
+    Audio.click();
+    modalGameOver.classList.add('hidden');
+    startOverlay.classList.remove('hidden');
+    openLeaderboardDrawer();
+  });
+
+  navBtns.forEach((b) => b.addEventListener('click', () => { Audio.click(); closeLeaderboardDrawer(); switchTab(b.dataset.tab); }));
+  document.getElementById('btn-goto-missions').addEventListener('click', () => { Audio.click(); closeLeaderboardDrawer(); switchTab('missions'); });
 
   modeBtns.forEach((b) => {
     b.addEventListener('click', () => {

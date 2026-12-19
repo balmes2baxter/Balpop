@@ -1,7 +1,7 @@
 // HYPER PULSE v2.1 — Ultra-Optimized 60-120 FPS Engine with Juicy Bubble-Pop Animations
 window.HyperPulseEngine = (function () {
-  const W = 520;
-  const H = 540;
+  const W = 580;
+  const H = 500;
   const MAX_BUBBLES = 180;
 
   const WAVE_THEMES = [
@@ -543,8 +543,8 @@ window.HyperPulseEngine = (function () {
     }
 
     const worldDt = slowmoTime > 0 ? dt * 0.48 : dt;
-    elapsed += dt;
-    wave = 1 + Math.floor(elapsed / 11);
+    elapsed = Math.max(0, elapsed + dt);
+    wave = Math.max(1, 1 + Math.floor(elapsed / 11));
     if (wave > prevWave) {
       prevWave = wave;
       window.AudioEngine.setWave(wave);
@@ -962,7 +962,8 @@ window.HyperPulseEngine = (function () {
     ctx.fillStyle = '#04070f';
     ctx.fillRect(0, 0, W, H);
 
-    const theme = WAVE_THEMES[Math.min(WAVE_THEMES.length - 1, Math.floor((wave - 1) / 2))];
+    const themeIdx = Math.max(0, Math.min(WAVE_THEMES.length - 1, Math.floor((wave - 1) / 2)));
+    const theme = WAVE_THEMES[themeIdx];
 
     ctx.save();
     // Arena zoom pulse + crisp screen shake
@@ -1274,11 +1275,12 @@ window.HyperPulseEngine = (function () {
   }
 
   function loop(now) {
-    const dt = Math.min(0.033, (now - lastTime) / 1000 || 0.016);
+    rafId = requestAnimationFrame(loop);
+    const rawDt = (now - lastTime) / 1000;
+    const dt = (!Number.isFinite(rawDt) || rawDt <= 0) ? 0.016 : Math.min(0.033, rawDt);
     lastTime = now;
     update(dt);
     draw();
-    rafId = requestAnimationFrame(loop);
   }
 
   function pointerPos(e) {

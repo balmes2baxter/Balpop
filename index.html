@@ -42,7 +42,7 @@
           <div class="splash-bar-fill" id="splash-bar-fill"></div>
         </div>
         <div class="splash-meta">
-          <span id="splash-status">Cargando arena neón...</span>
+          <span id="splash-status">Iniciando Balmes Games...</span>
           <strong id="splash-pct">0%</strong>
         </div>
       </div>
@@ -54,25 +54,26 @@
   <div class="bg-orb bg-orb-1"></div>
   <div class="bg-orb bg-orb-2"></div>
 
-  <!-- TOP NAVIGATION -->
+  <!-- SLIM TOP NAVIGATION -->
   <header class="topbar">
-    <div class="brand">
+    <div class="brand" id="btn-brand-home">
       <div class="brand-logo brand-bubble">B</div>
       <div>
-        <div class="brand-title">BALPOP! <span class="ver-tag">TOP MUNDIAL</span></div>
+        <div class="brand-title">BALPOP!</div>
         <div class="brand-sub">by Balmes Games</div>
       </div>
     </div>
 
     <nav class="nav-tabs">
       <button class="nav-btn active" data-tab="play">🎮 Jugar</button>
-      <button class="nav-btn" data-tab="shop">⚙️ Mejoras y Naves</button>
+      <button class="nav-btn lb-nav-btn" id="btn-open-lb">🏆 Top Mundial</button>
+      <button class="nav-btn" data-tab="shop">⚙️ Mejoras</button>
       <button class="nav-btn" data-tab="missions">🎯 Misiones <span class="notif-dot hidden" id="missions-dot"></span></button>
       <button class="nav-btn vip-nav" id="btn-vip-open">👑 VIP</button>
     </nav>
 
     <div class="topbar-right">
-      <div class="bits-pill" title="Cristales de Pulso (moneda del juego)">
+      <div class="bits-pill" title="Cristales de Pulso">
         <span>💎</span>
         <strong id="top-bits">0</strong>
       </div>
@@ -81,8 +82,8 @@
         <span id="profile-flag">🇨🇴</span>
         <span id="profile-name">Jugador</span>
       </button>
-      <button class="icon-btn" id="btn-music" title="Activar/Desactivar música synthwave">🎵</button>
-      <button class="icon-btn" id="btn-sfx" title="Activar/Silenciar efectos">🔊</button>
+      <button class="icon-btn" id="btn-music" title="Música synthwave">🎵</button>
+      <button class="icon-btn" id="btn-sfx" title="Efectos de sonido">🔊</button>
     </div>
   </header>
 
@@ -90,144 +91,102 @@
   <div class="overtake-toast hidden" id="overtake-toast">🚀 ¡Superaste a rival!</div>
 
   <main class="main-wrap">
-    <!-- TAB 1: PLAY + LIVE TOP MUNDIAL -->
+    <!-- TAB 1: CENTER-STAGE PROTAGONIST GAME VIEW -->
     <section id="tab-play" class="tab-view active">
-      <div class="play-layout">
-        <!-- ARENA COLUMN -->
-        <div class="arena-col">
-          <!-- Mode & Rival Strip -->
-          <div class="arena-top-bar">
-            <div class="mode-switch">
-              <button class="mode-btn active" data-mode="classic" title="Usa tus mejoras y nave equipada">
-                ⚡ Clásico
-              </button>
-              <button class="mode-btn" data-mode="daily" title="Misma semilla y nave nivelada para todo el planeta">
-                📅 Reto Diario <span id="daily-tag"></span>
-              </button>
+      <div class="hero-stage">
+        <!-- SLIM TOP STRIP: Mode + Live Next Rival + Rank Drawer Button -->
+        <div class="stage-meta-bar">
+          <div class="mode-switch">
+            <button class="mode-btn active" data-mode="classic" title="Mejoras y nave equipada activas">⚡ Clásico</button>
+            <button class="mode-btn" data-mode="daily" title="Misma semilla e igualdad total mundial">📅 Hoy <span id="daily-tag"></span></button>
+          </div>
+
+          <div class="rival-box" id="rival-box">
+            <div class="rival-top">
+              <span class="rival-kicker">RIVAL</span>
+              <span class="rival-info" id="rival-info">Cargando...</span>
             </div>
-            <div class="rival-box" id="rival-box">
-              <div class="rival-top">
-                <span class="rival-kicker">PRÓXIMO RIVAL</span>
-                <span class="rival-info" id="rival-info">Cargando...</span>
-              </div>
-              <div class="rival-bar-track">
-                <div class="rival-bar-fill" id="rival-bar"></div>
-              </div>
+            <div class="rival-bar-track">
+              <div class="rival-bar-fill" id="rival-bar"></div>
             </div>
           </div>
 
-          <!-- HUD -->
-          <div class="hud-grid">
-            <div class="hud-card">
-              <span class="hud-lbl">PUNTOS</span>
-              <span class="hud-val" id="hud-score">0</span>
-            </div>
-            <div class="hud-card">
-              <span class="hud-lbl">RÉCORD</span>
-              <span class="hud-val cyan" id="hud-best">0</span>
-            </div>
-            <div class="hud-card">
-              <span class="hud-lbl">MULTIPLICADOR</span>
-              <span class="hud-val amber" id="hud-mult">x1</span>
-            </div>
-            <div class="hud-card">
-              <span class="hud-lbl">PUESTO</span>
-              <span class="hud-val emerald" id="hud-rank">#—</span>
-            </div>
-          </div>
+          <button class="rank-pill-btn" id="btn-rank-pill" title="Abrir Top Mundial">
+            <span>🏆</span>
+            <strong id="hud-rank">#—</strong>
+          </button>
+        </div>
 
-          <!-- ABILITY BARS (EMP + OVERDRIVE + WAVE) -->
-          <div class="bars-strip">
-            <div class="bar-block">
-              <div class="bar-head">
-                <span>⚡ PULSO EMP <small>(Espacio / Clic)</small></span>
-                <strong id="emp-pct">100%</strong>
-              </div>
+        <!-- COMPACT PRO HUD + ABILITY BARS -->
+        <div class="compact-hud">
+          <div class="hud-stat main-score">
+            <span class="hud-lbl">PUNTOS</span>
+            <span class="hud-val" id="hud-score">0</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-lbl">RÉCORD</span>
+            <span class="hud-val cyan" id="hud-best">0</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-lbl">MULT</span>
+            <span class="hud-val amber" id="hud-mult">x1</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-lbl">OLEADA</span>
+            <span class="hud-val emerald" id="hud-wave">1</span>
+          </div>
+          <div class="hud-bars">
+            <div class="mini-bar-row">
+              <span>⚡ EMP</span>
               <div class="bar-track"><div class="bar-fill emp-fill" id="bar-emp"></div></div>
+              <strong id="emp-pct">100%</strong>
             </div>
-            <div class="bar-block">
-              <div class="bar-head">
-                <span>🔥 OVERDRIVE <small>(x2 + Choque)</small></span>
-                <strong id="od-pct">0%</strong>
-              </div>
+            <div class="mini-bar-row">
+              <span>🔥 OD</span>
               <div class="bar-track"><div class="bar-fill od-fill" id="bar-od"></div></div>
+              <strong id="od-pct">0%</strong>
             </div>
-            <div class="wave-badge">
-              <span>OLEADA</span>
-              <strong id="hud-wave">1</strong>
-            </div>
-          </div>
-
-          <!-- GAME CANVAS + START OVERLAY -->
-          <div class="canvas-stage">
-            <canvas id="game-canvas" width="520" height="540"></canvas>
-
-            <!-- Start / Ready Overlay -->
-            <div class="arena-overlay" id="start-overlay">
-              <div class="overlay-box">
-                <div class="overlay-chip" id="overlay-mode-chip">MODO CLÁSICO · MEJORAS ACTIVAS</div>
-                <h2 id="overlay-title" class="balpop-title">BALPOP!</h2>
-                <div class="overlay-studio-tag">by BALMES GAMES</div>
-                <p class="overlay-desc" id="overlay-desc">
-                  Esquiva peligros, roza proyectiles para cargar <strong>OVERDRIVE</strong> y escala al <strong>#1 Mundial</strong>.
-                </p>
-                <div class="boost-row" id="pregame-boost-row">
-                  <button class="boost-pill" id="btn-free-shield">
-                    <span class="ad-chip">🎬 AD</span> Empezar con 🛡️ Escudo
-                  </button>
-                  <span class="shield-armed hidden" id="shield-armed-badge">🛡️ ¡Escudo inicial armado!</span>
-                </div>
-                <button class="btn-primary btn-big" id="btn-start-run">▶ INICIAR PARTIDA</button>
-                <div class="controls-mini">
-                  <span>🖱️ Ratón / Dedo</span>
-                  <span>⌨️ WASD / Flechas</span>
-                  <span>⚡ Espacio / Clic = EMP</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Event Banner inside canvas -->
-            <div class="event-banner hidden" id="event-banner">⚡ OLEADA ESPECIAL</div>
-          </div>
-
-          <!-- BOTTOM ACTION BAR -->
-          <div class="arena-actions">
-            <button class="btn-ghost" id="btn-pause">⏸ Pausa</button>
-            <button class="btn-ghost" id="btn-restart">↻ Reiniciar</button>
-            <button class="btn-emp-touch" id="btn-emp-mobile">⚡ DISPARAR EMP</button>
           </div>
         </div>
 
-        <!-- LIVE TOP MUNDIAL SIDEBAR -->
-        <aside class="lb-col">
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <h3>🏆 Top Mundial</h3>
-                <p class="panel-sub" id="lb-subtitle">Clásico · Global</p>
+        <!-- PROTAGONIST GAME CANVAS -->
+        <div class="canvas-stage">
+          <canvas id="game-canvas" width="580" height="500"></canvas>
+
+          <!-- Start / Ready Overlay -->
+          <div class="arena-overlay" id="start-overlay">
+            <div class="overlay-box">
+              <div class="overlay-chip" id="overlay-mode-chip">⚡ MODO CLÁSICO · MEJORAS ACTIVAS</div>
+              <h2 id="overlay-title" class="balpop-title">BALPOP!</h2>
+              <div class="overlay-studio-tag">by BALMES GAMES</div>
+              <p class="overlay-desc" id="overlay-desc">
+                Esquiva peligros, explota burbujas doradas, carga <strong>OVERDRIVE x2</strong> y conquista el <strong>#1 Mundial</strong>.
+              </p>
+              <div class="boost-row" id="pregame-boost-row">
+                <button class="boost-pill" id="btn-free-shield">
+                  <span class="ad-chip">🎬 AD</span> Empezar con 🛡️ Escudo
+                </button>
+                <span class="shield-armed hidden" id="shield-armed-badge">🛡️ ¡Escudo inicial armado!</span>
               </div>
-              <span class="live-badge"><span class="live-dot"></span> EN VIVO</span>
+              <button class="btn-primary btn-big" id="btn-start-run">▶ JUGAR AHORA</button>
+              <div class="controls-mini">
+                <span>🖱️ Ratón / Dedo</span>
+                <span>⌨️ WASD / Flechas</span>
+                <span>⚡ Espacio / Clic = EMP</span>
+              </div>
             </div>
-
-            <div class="scope-tabs">
-              <button class="scope-btn active" data-scope="world">🌍 Mundial</button>
-              <button class="scope-btn" data-scope="country">🏳️ Tu País</button>
-              <button class="scope-btn" data-scope="daily">📅 Hoy</button>
-            </div>
-
-            <div class="lb-list" id="lb-list"></div>
-            <div class="lb-me-sticky" id="lb-me-sticky"></div>
           </div>
 
-          <!-- Quick Daily Missions Teaser -->
-          <div class="panel-card mini-missions-card">
-            <div class="panel-head compact">
-              <h4>🎯 Misiones de Hoy</h4>
-              <button class="link-btn" id="btn-goto-missions">Ver todas →</button>
-            </div>
-            <div id="mini-missions-list" class="mini-missions-list"></div>
-          </div>
-        </aside>
+          <!-- Event Banner inside canvas -->
+          <div class="event-banner hidden" id="event-banner">⚡ OLEADA ESPECIAL</div>
+        </div>
+
+        <!-- SLIM BOTTOM ACTION BAR -->
+        <div class="arena-actions">
+          <button class="btn-ghost" id="btn-pause">⏸ Pausa</button>
+          <button class="btn-ghost" id="btn-restart">↻ Reiniciar</button>
+          <button class="btn-emp-touch ready" id="btn-emp-mobile">⚡ DISPARAR EMP</button>
+        </div>
       </div>
     </section>
 
@@ -236,7 +195,7 @@
       <div class="section-header">
         <div>
           <h2>⚙️ Taller de Mejoras y Naves</h2>
-          <p>Gasta tus <strong>💎 Cristales</strong> para mejorar tu rendimiento en <strong>Modo Clásico</strong> y personalizar tu nave en el Top Mundial. <em>(En Reto Diario todos juegan en igualdad de condiciones).</em></p>
+          <p>Mejora tu rendimiento en <strong>Modo Clásico</strong> y equipa naves exclusivas visibles en el Top Mundial. <em>(En Reto Diario todos juegan igualados).</em></p>
         </div>
         <div class="bits-pill big"><span>💎</span> <strong id="shop-bits">0</strong></div>
       </div>
@@ -244,7 +203,7 @@
       <h3 class="sub-heading">Mejoras Permanentes</h3>
       <div class="upgrades-grid" id="upgrades-grid"></div>
 
-      <h3 class="sub-heading" style="margin-top:28px;">Naves / Skins (visibles en el Top Mundial)</h3>
+      <h3 class="sub-heading" style="margin-top:26px;">Naves / Skins</h3>
       <div class="skins-grid" id="skins-grid"></div>
     </section>
 
@@ -253,7 +212,7 @@
       <div class="section-header">
         <div>
           <h2>🎯 Misiones Diarias</h2>
-          <p>Completa los 3 retos de hoy para ganar montones de <strong>💎 Cristales</strong> y mantener tu racha diaria.</p>
+          <p>Completa los 3 retos de hoy para ganar montones de <strong>💎 Cristales</strong> y subir tu racha.</p>
         </div>
         <div class="streak-pill">🔥 Racha: <strong id="streak-days">1 día</strong></div>
       </div>
@@ -261,11 +220,43 @@
     </section>
   </main>
 
+  <!-- SLIDE-OVER DRAWER: LIVE TOP MUNDIAL + QUICK MISSIONS -->
+  <div class="drawer-backdrop hidden" id="lb-drawer-backdrop"></div>
+  <aside class="lb-drawer" id="lb-drawer" aria-label="Top Mundial">
+    <div class="drawer-head">
+      <div>
+        <h3>🏆 Top Mundial</h3>
+        <p class="panel-sub" id="lb-subtitle">Clásico · Global</p>
+      </div>
+      <div class="drawer-head-right">
+        <span class="live-badge"><span class="live-dot"></span> EN VIVO</span>
+        <button class="icon-btn" id="btn-close-lb" title="Cerrar">✕</button>
+      </div>
+    </div>
+
+    <div class="scope-tabs">
+      <button class="scope-btn active" data-scope="world">🌍 Mundial</button>
+      <button class="scope-btn" data-scope="country">🏳️ Tu País</button>
+      <button class="scope-btn" data-scope="daily">📅 Hoy</button>
+    </div>
+
+    <div class="lb-list" id="lb-list"></div>
+    <div class="lb-me-sticky" id="lb-me-sticky"></div>
+
+    <div class="drawer-missions">
+      <div class="panel-head compact">
+        <h4>🎯 Misiones de Hoy</h4>
+        <button class="link-btn" id="btn-goto-missions">Ver todas →</button>
+      </div>
+      <div id="mini-missions-list" class="mini-missions-list"></div>
+    </div>
+  </aside>
+
   <!-- MODAL: PROFILE -->
   <div class="modal-backdrop hidden" id="modal-profile">
     <div class="modal-card">
       <h3>Tu identidad en el Top Mundial</h3>
-      <p class="modal-desc">Tu apodo, bandera y nave equipada aparecerán en las tablas globales.</p>
+      <p class="modal-desc">Tu apodo, bandera y nave aparecerán en los rankings globales de BALPOP!.</p>
       <label class="field">
         Apodo (máx. 14 caracteres)
         <input type="text" id="input-nick" maxlength="14" placeholder="TuApodo" />
@@ -309,7 +300,7 @@
     <div class="modal-card center">
       <div class="vip-kicker">👑 PAQUETE DE MONETIZACIÓN (DEMO)</div>
       <h3>BALPOP! VIP · $2.99 pago único</h3>
-      <p class="modal-desc">Así monetizamos sin volver el juego "pay-to-win" ni romper la justicia del Top Mundial:</p>
+      <p class="modal-desc">Monetización justa sin volver el juego "pay-to-win":</p>
       <ul class="vip-list">
         <li>✅ Recompensas instantáneas sin esperar anuncios</li>
         <li>✅ Corona dorada 👑 junto a tu nombre en el Top Mundial</li>
@@ -345,7 +336,10 @@
           <span class="ad-chip">🎬 AD</span> Duplicar Cristales (<span id="go-double-amt">+0</span> 💎)
         </button>
         <button class="btn-primary" id="go-retry">↻ Jugar otra vez</button>
-        <button class="btn-ghost" id="go-shop">⚙️ Ir a Mejoras</button>
+        <div class="modal-row" style="margin-top:0;">
+          <button class="btn-ghost" id="go-open-lb">🏆 Top Mundial</button>
+          <button class="btn-ghost" id="go-shop">⚙️ Mejoras</button>
+        </div>
       </div>
     </div>
   </div>
