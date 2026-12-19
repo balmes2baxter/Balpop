@@ -1,0 +1,10 @@
+{
+  "name": "BALPOP! — Balmes Games",
+  "short_name": "BALPOP!",
+  "description": "Arcade competitivo de reflejos, burbujas neón, Overdrive y Top Mundial.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#050811",
+  "theme_color": "#00f5a0",
+  "orientation": "portrait"
+}

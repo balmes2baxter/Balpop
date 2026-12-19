@@ -1,0 +1,663 @@
+// HYPER PULSE v2.0 — UI Controller
+(function () {
+  const Store = window.GameStore;
+  const Engine = window.HyperPulseEngine;
+  const Audio = window.AudioEngine;
+
+  let activeMode = 'classic'; // 'classic' | 'daily'
+  let lbScope = 'world';      // 'world' | 'country' | 'daily'
+  let liveScore = 0;
+  let lastRank = null;
+  let pregameBonusShield = false;
+  let lastEarnedBits = 0;
+  let doubledBits = false;
+  let runCredited = { bits: 0, orbs: 0, grazes: 0, kills: 0, overdrives: 0 };
+  let adTimer = null;
+  let toastTimer = null;
+  let bannerTimer = null;
+
+  // DOM
+  const navBtns = document.querySelectorAll('.nav-btn[data-tab]');
+  const tabViews = document.querySelectorAll('.tab-view');
+  const modeBtns = document.querySelectorAll('.mode-btn');
+  const scopeBtns = document.querySelectorAll('.scope-btn');
+
+  const topBitsEl = document.getElementById('top-bits');
+  const shopBitsEl = document.getElementById('shop-bits');
+  const profileSkinEl = document.getElementById('profile-skin-icon');
+  const profileFlagEl = document.getElementById('profile-flag');
+  const profileNameEl = document.getElementById('profile-name');
+  const missionsDot = document.getElementById('missions-dot');
+
+  const hudScore = document.getElementById('hud-score');
+  const hudBest = document.getElementById('hud-best');
+  const hudMult = document.getElementById('hud-mult');
+  const hudRank = document.getElementById('hud-rank');
+  const hudWave = document.getElementById('hud-wave');
+
+  const barEmp = document.getElementById('bar-emp');
+  const empPct = document.getElementById('emp-pct');
+  const barOd = document.getElementById('bar-od');
+  const odPct = document.getElementById('od-pct');
+  const btnEmpMobile = document.getElementById('btn-emp-mobile');
+
+  const rivalInfo = document.getElementById('rival-info');
+  const rivalBar = document.getElementById('rival-bar');
+  const overtakeToast = document.getElementById('overtake-toast');
+  const eventBanner = document.getElementById('event-banner');
+
+  const startOverlay = document.getElementById('start-overlay');
+  const overlayChip = document.getElementById('overlay-mode-chip');
+  const overlayDesc = document.getElementById('overlay-desc');
+  const pregameBoostRow = document.getElementById('pregame-boost-row');
+  const btnFreeShield = document.getElementById('btn-free-shield');
+  const shieldArmedBadge = document.getElementById('shield-armed-badge');
+
+  const lbSubtitle = document.getElementById('lb-subtitle');
+  const lbList = document.getElementById('lb-list');
+  const lbMeSticky = document.getElementById('lb-me-sticky');
+
+  const miniMissionsList = document.getElementById('mini-missions-list');
+  const upgradesGrid = document.getElementById('upgrades-grid');
+  const skinsGrid = document.getElementById('skins-grid');
+  const missionsGrid = document.getElementById('missions-grid');
+  const streakDaysEl = document.getElementById('streak-days');
+
+  const modalProfile = document.getElementById('modal-profile');
+  const modalAd = document.getElementById('modal-ad');
+  const modalVip = document.getElementById('modal-vip');
+  const modalGameOver = document.getElementById('modal-gameover');
+
+  function fmt(n) { return Math.floor(n).toLocaleString('es-CO'); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  function showToast(text) {
+    overtakeToast.textContent = text;
+    overtakeToast.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => overtakeToast.classList.add('hidden'), 2400);
+  }
+
+  function showEventBanner(text) {
+    eventBanner.textContent = text;
+    eventBanner.classList.remove('hidden');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => eventBanner.classList.add('hidden'), 3200);
+  }
+
+  function refreshHeader() {
+    const st = Store.getState();
+    const sk = Store.getSkin();
+    topBitsEl.textContent = fmt(st.bits);
+    shopBitsEl.textContent = fmt(st.bits);
+    profileSkinEl.textContent = st.vip ? '👑' : sk.icon;
+    profileFlagEl.textContent = st.profile.flag;
+    profileNameEl.textContent = st.profile.name;
+    missionsDot.classList.toggle('hidden', !Store.hasClaimableMissions());
+    document.getElementById('btn-vip-demo').textContent = st.vip
+      ? 'Desactivar VIP (Prueba)'
+      : 'Activar VIP (Modo Prueba)';
+  }
+
+  function refreshOverlayMode() {
+    const isDaily = activeMode === 'daily';
+    overlayChip.textContent = isDaily
+      ? `📅 RETO DIARIO (${Store.getTodayKey().slice(5)}) · 100% IGUALADO`
+      : '⚡ MODO CLÁSICO · MEJORAS ACTIVAS';
+    overlayDesc.innerHTML = isDaily
+      ? 'Todos los jugadores del mundo enfrentan exactamente la <strong>misma oleada y patrones</strong> hoy sin ventajas de tienda.'
+      : 'Esquiva peligros, roza proyectiles para cargar <strong>OVERDRIVE x2</strong> y escala hasta el <strong>#1 Mundial</strong>.';
+    pregameBoostRow.classList.toggle('hidden', isDaily);
+    btnFreeShield.classList.toggle('hidden', pregameBonusShield);
+    shieldArmedBadge.classList.toggle('hidden', !pregameBonusShield);
+  }
+
+  function renderLeaderboard() {
+    const scopeTxt = lbScope === 'daily' ? 'Reto Diario' : lbScope === 'country' ? 'Tu País' : (activeMode === 'daily' ? 'Reto Diario' : 'Clásico · Global');
+    lbSubtitle.textContent = scopeTxt;
+
+    const list = Store.getRanking(activeMode, lbScope, liveScore);
+    const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
+
+    lbList.innerHTML = list.slice(0, 15).map((e) => {
+      const topCls = e.rank <= 3 ? `top${e.rank}` : '';
+      const meCls = e.isMe ? 'is-me' : '';
+      return `
+        <div class="lb-row ${topCls} ${meCls}">
+          <span class="lb-rank">${medals[e.rank] || '#' + e.rank}</span>
+          <span>${e.flag}</span>
+          <span class="lb-name">
+            <span>${e.icon || ''}</span>
+            ${esc(e.name)}
+            <span class="lg-tag ${e.league.cls}">${e.league.label}</span>
+          </span>
+          <span class="lb-score">${fmt(e.score)}</span>
+        </div>
+      `;
+    }).join('');
+
+    const me = list.find((e) => e.isMe);
+    if (me) {
+      lbMeSticky.innerHTML = `
+        <div class="lb-row is-me">
+          <span class="lb-rank">#${me.rank}</span>
+          <span>${me.flag}</span>
+          <span class="lb-name">
+            <span>${me.icon || ''}</span>
+            ${esc(me.name)} (Tú)
+            <span class="lg-tag ${me.league.cls}">${me.league.label}</span>
+          </span>
+          <span class="lb-score">${fmt(me.score)}</span>
+        </div>
+      `;
+    }
+  }
+
+  let lastHud = { score: -1, best: -1, mult: -1, wave: -1, emp: -1, od: -1, odActive: null, rank: -1, diff: -1 };
+  let lastLbRenderTs = 0;
+
+  function updateHUD(data, forceLb = false) {
+    liveScore = data.score;
+    const scoreChanged = liveScore !== lastHud.score;
+    const best = Math.max(Store.getBest(activeMode), liveScore);
+    if (scoreChanged) { hudScore.textContent = fmt(liveScore); lastHud.score = liveScore; }
+    if (best !== lastHud.best) { hudBest.textContent = fmt(best); lastHud.best = best; }
+    if (data.mult !== lastHud.mult) { hudMult.textContent = `x${data.mult}`; lastHud.mult = data.mult; }
+    if (data.wave !== lastHud.wave) { hudWave.textContent = data.wave; lastHud.wave = data.wave; }
+
+    const emp = Math.round(data.empCharge);
+    if (emp !== lastHud.emp) {
+      barEmp.style.width = `${emp}%`;
+      empPct.textContent = `${emp}%`;
+      btnEmpMobile.classList.toggle('ready', emp >= 100);
+      lastHud.emp = emp;
+    }
+
+    const od = Math.round(data.odPct);
+    if (od !== lastHud.od || data.odActive !== lastHud.odActive) {
+      barOd.style.width = `${od}%`;
+      odPct.textContent = data.odActive ? 'ACTIVO!' : `${od}%`;
+      lastHud.od = od;
+      lastHud.odActive = data.odActive;
+    }
+
+    const now = performance.now();
+    if (!forceLb && !scoreChanged && now - lastLbRenderTs < 350) return;
+    if (!forceLb && now - lastLbRenderTs < 140) return;
+
+    const rv = Store.getNextRival(activeMode, liveScore);
+    const rankChanged = rv.myRank !== lastHud.rank;
+    if (rankChanged) {
+      hudRank.textContent = `#${rv.myRank}`;
+      lastHud.rank = rv.myRank;
+    }
+
+    rivalBar.style.width = `${rv.pct}%`;
+
+    if (lastRank !== null && rv.myRank < lastRank && liveScore > 0) {
+      Audio.overtake();
+      showToast(`🚀 ¡Subiste al puesto #${rv.myRank} Mundial!`);
+    }
+    lastRank = rv.myRank;
+
+    if (rv.isFirst) {
+      if (lastHud.diff !== 0) {
+        rivalInfo.textContent = '👑 ¡Eres #1 MUNDIAL!';
+        lastHud.diff = 0;
+      }
+    } else if (rv.rival && rv.diff !== lastHud.diff) {
+      rivalInfo.textContent = `${fmt(rv.diff)} pts → ${rv.rival.flag} ${rv.rival.name} (#${rv.rival.rank})`;
+      lastHud.diff = rv.diff;
+    }
+
+    if (forceLb || rankChanged || now - lastLbRenderTs > 420) {
+      lastLbRenderTs = now;
+      renderLeaderboard();
+    }
+  }
+
+  function renderMiniMissions() {
+    const st = Store.getState();
+    miniMissionsList.innerHTML = st.missions.map((m, idx) => {
+      const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
+      const ready = !m.claimed && m.progress >= m.target;
+      return `
+        <div class="mini-m">
+          <div class="mini-m-top">
+            <span>${m.claimed ? '✅' : ready ? '🎁' : '•'} ${esc(m.label)}</span>
+            <strong>${m.claimed ? 'LISTO' : `${m.progress}/${m.target}`}</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill emp-fill" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderShop() {
+    const st = Store.getState();
+    upgradesGrid.innerHTML = Store.UPGRADES.map((u) => {
+      const lvl = st.upgrades[u.id] || 0;
+      const maxed = lvl >= u.max;
+      const cost = maxed ? 0 : u.costs[lvl];
+      const canAfford = st.bits >= cost;
+      const dots = Array.from({ length: u.max }, (_, i) => `<span class="${i < lvl ? 'on' : ''}"></span>`).join('');
+      return `
+        <div class="shop-card">
+          <div class="shop-top">
+            <span class="shop-icon">${u.icon}</span>
+            <span class="lvl-badge">NVL ${lvl}/${u.max}</span>
+          </div>
+          <div class="shop-title">${u.name}</div>
+          <p class="shop-desc">${u.desc}</p>
+          <div class="lvl-dots">${dots}</div>
+          <button class="${maxed ? 'btn-ghost' : canAfford ? 'btn-primary' : 'btn-ghost'}" data-buy-up="${u.id}" ${maxed || !canAfford ? 'disabled' : ''}>
+            ${maxed ? '✅ MÁXIMO' : `Mejorar · ${cost} 💎`}
+          </button>
+        </div>
+      `;
+    }).join('');
+
+    upgradesGrid.querySelectorAll('[data-buy-up]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (Store.buyUpgrade(btn.dataset.buyUp)) {
+          Audio.buy();
+          refreshHeader();
+          renderShop();
+          showToast('⚙️ ¡Mejora instalada!');
+        }
+      });
+    });
+
+    skinsGrid.innerHTML = Store.SKINS.map((sk) => {
+      const owned = st.ownedSkins.includes(sk.id) || (sk.vipFree && st.vip);
+      const eq = st.equippedSkin === sk.id;
+      const canAfford = st.bits >= sk.cost;
+      return `
+        <div class="shop-card ${eq ? 'equipped' : ''}">
+          <div class="skin-preview">
+            <div class="skin-orb" style="background:${sk.color};box-shadow:0 0 24px ${sk.color};"></div>
+          </div>
+          <div class="shop-top">
+            <span class="shop-title">${sk.icon} ${sk.name}</span>
+            ${eq ? '<span class="lvl-badge">EQUIPADA</span>' : ''}
+          </div>
+          <p class="shop-desc">${sk.desc}</p>
+          <button class="${eq ? 'btn-ghost' : owned ? 'btn-primary' : canAfford ? 'btn-amber' : 'btn-ghost'}" data-skin="${sk.id}" ${(!owned && !canAfford) || eq ? 'disabled' : ''}>
+            ${eq ? '✓ En uso' : owned ? 'Equipar nave' : `Desbloquear · ${sk.cost} 💎`}
+          </button>
+        </div>
+      `;
+    }).join('');
+
+    skinsGrid.querySelectorAll('[data-skin]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (Store.buyOrEquipSkin(btn.dataset.skin)) {
+          Audio.buy();
+          refreshHeader();
+          renderShop();
+          renderLeaderboard();
+          showToast('🛸 ¡Nave equipada!');
+        }
+      });
+    });
+  }
+
+  function renderMissions() {
+    const st = Store.getState();
+    streakDaysEl.textContent = `${st.streakDays} ${st.streakDays === 1 ? 'día' : 'días'}`;
+    missionsGrid.innerHTML = st.missions.map((m, idx) => {
+      const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
+      const ready = !m.claimed && m.progress >= m.target;
+      return `
+        <div class="mission-card ${m.claimed || ready ? 'done' : ''}">
+          <div class="shop-top">
+            <span class="shop-title">${esc(m.label)}</span>
+            <span class="mission-reward">+${m.reward} 💎</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill emp-fill" style="width:${pct}%"></div></div>
+          <div class="shop-top" style="font-size:0.8rem;color:var(--muted);">
+            <span>Progreso: ${m.progress} / ${m.target}</span>
+            <span>${pct}%</span>
+          </div>
+          <button class="${ready ? 'btn-primary' : 'btn-ghost'}" data-claim="${idx}" ${ready ? '' : 'disabled'}>
+            ${m.claimed ? '✅ Reclamada' : ready ? `🎁 Reclamar +${m.reward} 💎` : 'En progreso...'}
+          </button>
+        </div>
+      `;
+    }).join('');
+
+    missionsGrid.querySelectorAll('[data-claim]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const reward = Store.claimMission(Number(btn.dataset.claim));
+        if (reward > 0) {
+          Audio.powerup();
+          refreshHeader();
+          renderMissions();
+          renderMiniMissions();
+          showToast(`💎 ¡Reclamaste +${reward} Cristales!`);
+        }
+      });
+    });
+  }
+
+  function switchTab(tabId) {
+    navBtns.forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));
+    tabViews.forEach((v) => v.classList.toggle('active', v.id === `tab-${tabId}`));
+    if (tabId !== 'play' && Engine.getState() === 'playing') {
+      Engine.togglePause();
+    }
+    if (tabId === 'shop') renderShop();
+    if (tabId === 'missions') renderMissions();
+  }
+
+  function runRewardedAd(title, onComplete) {
+    // VIP skips ads instantly!
+    if (Store.getState().vip) {
+      Audio.powerup();
+      onComplete && onComplete();
+      return;
+    }
+    if (adTimer) clearInterval(adTimer);
+    document.getElementById('ad-title').textContent = title;
+    const tEl = document.getElementById('ad-timer');
+    const bEl = document.getElementById('ad-bar');
+    tEl.textContent = '3';
+    bEl.style.width = '0%';
+    modalAd.classList.remove('hidden');
+
+    const startTs = performance.now();
+    const totalMs = 2200;
+    adTimer = setInterval(() => {
+      const el = performance.now() - startTs;
+      bEl.style.width = `${Math.min(100, (el / totalMs) * 100)}%`;
+      tEl.textContent = Math.max(1, Math.ceil((totalMs - el) / 730));
+      if (el >= totalMs) {
+        clearInterval(adTimer);
+        adTimer = null;
+        modalAd.classList.add('hidden');
+        onComplete && onComplete();
+      }
+    }, 55);
+  }
+
+  function syncPauseBtn(st) {
+    const btn = document.getElementById('btn-pause');
+    if (btn) btn.textContent = st === 'paused' ? '▶ Reanudar' : '⏸ Pausa';
+  }
+
+  function startNewRun() {
+    modalGameOver.classList.add('hidden');
+    startOverlay.classList.add('hidden');
+    lastRank = null;
+    liveScore = 0;
+    doubledBits = false;
+    lastEarnedBits = 0;
+    runCredited = { bits: 0, orbs: 0, grazes: 0, kills: 0, overdrives: 0 };
+    syncPauseBtn('playing');
+    const useShield = activeMode === 'classic' && pregameBonusShield;
+    pregameBonusShield = false;
+    refreshOverlayMode();
+    Engine.startRun(activeMode, useShield);
+    lastHud = { score: -1, best: -1, mult: -1, wave: -1, emp: -1, od: -1, odActive: null, rank: -1, diff: -1 };
+    updateHUD({ score: 0, mult: 1, wave: 1, empCharge: 100, odPct: 0, odActive: false }, true);
+  }
+
+  function handleGameOver(stats) {
+    const deltaStats = {
+      score: stats.score,
+      wave: stats.wave,
+      orbs: Math.max(0, (stats.orbs || 0) - runCredited.orbs),
+      grazes: Math.max(0, (stats.grazes || 0) - runCredited.grazes),
+      kills: Math.max(0, (stats.kills || 0) - runCredited.kills),
+      overdrives: Math.max(0, (stats.overdrives || 0) - runCredited.overdrives)
+    };
+    const res = Store.recordRun(activeMode, deltaStats);
+    // Avoid double-awarding base crystals if revived earlier
+    let totalRunBits = res.earnedBits;
+    if (runCredited.bits > 0) {
+      const extraBits = Math.max(0, res.earnedBits - runCredited.bits);
+      // Store.recordRun already added res.earnedBits; refund overlap if any
+      if (res.earnedBits > extraBits) {
+        Store.getState().bits = Math.max(0, Store.getState().bits - (res.earnedBits - extraBits));
+        Store.addBits(0); // persist
+      }
+      totalRunBits = runCredited.bits + extraBits;
+    }
+    runCredited = {
+      bits: totalRunBits,
+      orbs: stats.orbs || 0,
+      grazes: stats.grazes || 0,
+      kills: stats.kills || 0,
+      overdrives: stats.overdrives || 0
+    };
+    lastEarnedBits = totalRunBits;
+    syncPauseBtn('gameover');
+    refreshHeader();
+    renderMiniMissions();
+    renderLeaderboard();
+
+    const list = Store.getRanking(activeMode, activeMode === 'daily' ? 'daily' : 'world', stats.score);
+    const me = list.find((e) => e.isMe);
+
+    const tag = document.getElementById('go-tag');
+    if (res.isNewRecord && stats.score > 0) {
+      tag.textContent = '🏆 ¡NUEVO RÉCORD PERSONAL!';
+      tag.classList.add('record');
+    } else {
+      tag.textContent = 'FIN DE LA PARTIDA';
+      tag.classList.remove('record');
+    }
+
+    document.getElementById('go-score').textContent = fmt(stats.score);
+    document.getElementById('go-rank').textContent = me
+      ? `Puesto #${me.rank} en el Top ${activeMode === 'daily' ? 'Diario' : 'Mundial'} (${me.league.label})`
+      : '';
+    document.getElementById('go-wave').textContent = stats.wave;
+    document.getElementById('go-grazes').textContent = stats.grazes;
+    document.getElementById('go-overdrives').textContent = stats.overdrives;
+    document.getElementById('go-bits').textContent = `+${totalRunBits} 💎`;
+    document.getElementById('go-double-amt').textContent = `+${totalRunBits}`;
+
+    document.getElementById('go-revive').classList.toggle('hidden', !stats.canRevive);
+    document.getElementById('go-double-bits').classList.toggle('hidden', doubledBits || totalRunBits <= 0);
+    modalGameOver.classList.remove('hidden');
+  }
+
+  // Wire Engine
+  Engine.init({
+    onTick: updateHUD,
+    onBanner: showEventBanner,
+    onGameOver: handleGameOver,
+    onPauseChange: syncPauseBtn
+  });
+
+  // Wire Events
+  navBtns.forEach((b) => b.addEventListener('click', () => { Audio.click(); switchTab(b.dataset.tab); }));
+  document.getElementById('btn-goto-missions').addEventListener('click', () => { Audio.click(); switchTab('missions'); });
+
+  modeBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      Audio.click();
+      activeMode = b.dataset.mode;
+      modeBtns.forEach((x) => x.classList.toggle('active', x.dataset.mode === activeMode));
+      lbScope = activeMode === 'daily' ? 'daily' : 'world';
+      scopeBtns.forEach((x) => x.classList.toggle('active', x.dataset.scope === lbScope));
+      Engine.stopToIdle();
+      syncPauseBtn('idle');
+      liveScore = 0;
+      startOverlay.classList.remove('hidden');
+      refreshOverlayMode();
+      lastHud = { score: -1, best: -1, mult: -1, wave: -1, emp: -1, od: -1, odActive: null, rank: -1, diff: -1 };
+      updateHUD({ score: 0, mult: 1, wave: 1, empCharge: 100, odPct: 0, odActive: false }, true);
+    });
+  });
+
+  scopeBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      Audio.click();
+      lbScope = b.dataset.scope;
+      scopeBtns.forEach((x) => x.classList.toggle('active', x.dataset.scope === lbScope));
+      renderLeaderboard();
+    });
+  });
+
+  document.getElementById('btn-start-run').addEventListener('click', () => {
+    Audio.click();
+    startNewRun();
+  });
+
+  btnFreeShield.addEventListener('click', () => {
+    runRewardedAd('Activando Escudo Inicial 🛡️', () => {
+      pregameBonusShield = true;
+      refreshOverlayMode();
+      Audio.powerup();
+    });
+  });
+
+  document.getElementById('btn-pause').addEventListener('click', () => {
+    const st = Engine.togglePause();
+    document.getElementById('btn-pause').textContent = st === 'paused' ? '▶ Reanudar' : '⏸ Pausa';
+  });
+  document.getElementById('btn-restart').addEventListener('click', () => {
+    Audio.click();
+    startNewRun();
+  });
+  btnEmpMobile.addEventListener('click', () => Engine.triggerEMP());
+
+  // Audio controls
+  const btnMusic = document.getElementById('btn-music');
+  const btnSfx = document.getElementById('btn-sfx');
+  btnMusic.classList.add('off');
+  btnMusic.addEventListener('click', () => {
+    const on = Audio.toggleMusic();
+    btnMusic.classList.toggle('off', !on);
+  });
+  btnSfx.addEventListener('click', () => {
+    const on = Audio.toggleSfx();
+    btnSfx.textContent = on ? '🔊' : '🔇';
+    btnSfx.classList.toggle('off', !on);
+  });
+
+  // Profile modal
+  document.getElementById('btn-profile').addEventListener('click', () => {
+    const p = Store.getState().profile;
+    document.getElementById('input-nick').value = p.name;
+    document.getElementById('input-country').value = `${p.code}|${p.flag}`;
+    modalProfile.classList.remove('hidden');
+  });
+  document.getElementById('btn-profile-cancel').addEventListener('click', () => modalProfile.classList.add('hidden'));
+  document.getElementById('btn-profile-save').addEventListener('click', () => {
+    const nick = document.getElementById('input-nick').value;
+    const [code, flag] = document.getElementById('input-country').value.split('|');
+    Store.saveProfile(nick, code, flag);
+    refreshHeader();
+    renderLeaderboard();
+    modalProfile.classList.add('hidden');
+    Audio.click();
+  });
+
+  // VIP modal
+  document.getElementById('btn-vip-open').addEventListener('click', () => {
+    Audio.click();
+    refreshHeader();
+    modalVip.classList.remove('hidden');
+  });
+  document.getElementById('btn-vip-close').addEventListener('click', () => modalVip.classList.add('hidden'));
+  document.getElementById('btn-vip-demo').addEventListener('click', () => {
+    const isVip = Store.toggleVipDemo();
+    refreshHeader();
+    renderShop();
+    renderLeaderboard();
+    modalVip.classList.add('hidden');
+    Audio.powerup();
+    showToast(isVip ? '👑 ¡VIP activado! Anuncios instantáneos + Corona' : 'VIP desactivado');
+  });
+
+  // Game Over actions
+  document.getElementById('go-revive').addEventListener('click', () => {
+    modalGameOver.classList.add('hidden');
+    runRewardedAd('Reviviendo con Escudo 🛡️', () => Engine.revive());
+  });
+  document.getElementById('go-double-bits').addEventListener('click', () => {
+    runRewardedAd('Duplicando Cristales 💎 x2', () => {
+      doubledBits = true;
+      Store.addBits(lastEarnedBits);
+      refreshHeader();
+      document.getElementById('go-bits').textContent = `+${lastEarnedBits * 2} 💎`;
+      document.getElementById('go-double-bits').classList.add('hidden');
+      Audio.powerup();
+      showToast(`💎 ¡Ganaste +${lastEarnedBits} Cristales extra!`);
+    });
+  });
+  document.getElementById('go-retry').addEventListener('click', () => { Audio.click(); startNewRun(); });
+  document.getElementById('go-shop').addEventListener('click', () => {
+    modalGameOver.classList.add('hidden');
+    startOverlay.classList.remove('hidden');
+    switchTab('shop');
+  });
+
+  // Init UI
+  document.getElementById('daily-tag').textContent = `(${Store.getTodayKey().slice(5)})`;
+  refreshHeader();
+  refreshOverlayMode();
+  renderMiniMissions();
+  updateHUD({ score: 0, mult: 1, wave: 1, empCharge: 100, odPct: 0, odActive: false }, true);
+
+  // Animated Studio Splash Screen (BALMES GAMES)
+  (function runSplash() {
+    const splash = document.getElementById('splash-screen');
+    const bar = document.getElementById('splash-bar-fill');
+    const pctEl = document.getElementById('splash-pct');
+    const statusEl = document.getElementById('splash-status');
+    if (!splash) return;
+
+    const steps = [
+      { at: 0,  txt: 'Iniciando Balmes Games...' },
+      { at: 35, txt: 'Cargando motor bubble turbo...' },
+      { at: 70, txt: 'Sincronizando Top Mundial...' },
+      { at: 95, txt: '¡Listo para jugar BALPOP!' }
+    ];
+
+    let done = false;
+    const duration = 2100;
+    const start = performance.now();
+
+    function finishSplash() {
+      if (done) return;
+      done = true;
+      if (bar) bar.style.width = '100%';
+      if (pctEl) pctEl.textContent = '100%';
+      splash.classList.add('fade-out');
+      setTimeout(() => splash.classList.add('hidden'), 460);
+    }
+
+    splash.addEventListener('click', () => {
+      Audio.click();
+      finishSplash();
+    });
+
+    function stepSplash(now) {
+      if (done) return;
+      const t = Math.min(1, (now - start) / duration);
+      // Smooth ease-out progress
+      const eased = 1 - Math.pow(1 - t, 2.2);
+      const pct = Math.round(eased * 100);
+      if (bar) bar.style.width = `${pct}%`;
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      for (let i = steps.length - 1; i >= 0; i--) {
+        if (pct >= steps[i].at) {
+          if (statusEl) statusEl.textContent = steps[i].txt;
+          break;
+        }
+      }
+      if (t >= 1) {
+        setTimeout(finishSplash, 180);
+      } else {
+        requestAnimationFrame(stepSplash);
+      }
+    }
+    requestAnimationFrame(stepSplash);
+  })();
+})();
