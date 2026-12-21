@@ -1476,6 +1476,8 @@ window.HyperPulseEngine = (function () {
     });
 
     window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       keys[e.code] = true;
       if (e.code === 'Space' && state === 'playing') {
         e.preventDefault();

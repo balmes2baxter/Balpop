@@ -52,6 +52,28 @@
   const pregameBoostRow = document.getElementById('pregame-boost-row');
   const btnFreeShield = document.getElementById('btn-free-shield');
   const shieldArmedBadge = document.getElementById('shield-armed-badge');
+  const startNickInput = document.getElementById('start-nick-input');
+  const startCountrySelect = document.getElementById('start-country-select');
+
+  function syncStartIdentityInputs() {
+    const p = Store.getState().profile;
+    if (startNickInput && document.activeElement !== startNickInput) {
+      startNickInput.value = p.name === 'Jugador' ? '' : p.name;
+    }
+    if (startCountrySelect) {
+      startCountrySelect.value = `${p.code}|${p.flag}`;
+    }
+  }
+
+  function commitStartIdentity() {
+    if (!startNickInput || !startCountrySelect) return;
+    const raw = startNickInput.value.trim();
+    const [code, flag] = startCountrySelect.value.split('|');
+    const nameToSave = raw || Store.getState().profile.name || 'Jugador';
+    Store.saveProfile(nameToSave, code, flag);
+    refreshHeader();
+    renderLeaderboard();
+  }
 
   const lbSubtitle = document.getElementById('lb-subtitle');
   const lbList = document.getElementById('lb-list');
@@ -531,9 +553,34 @@
   });
 
   document.getElementById('btn-start-run').addEventListener('click', () => {
+    commitStartIdentity();
     Audio.click();
     startNewRun();
   });
+
+  if (startNickInput) {
+    startNickInput.addEventListener('input', () => {
+      const raw = startNickInput.value.trim();
+      const [code, flag] = startCountrySelect.value.split('|');
+      Store.saveProfile(raw || 'Jugador', code, flag);
+      refreshHeader();
+      renderLeaderboard();
+    });
+    startNickInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitStartIdentity();
+        Audio.click();
+        startNewRun();
+      }
+    });
+  }
+  if (startCountrySelect) {
+    startCountrySelect.addEventListener('change', () => {
+      commitStartIdentity();
+      Audio.click();
+    });
+  }
 
   btnFreeShield.addEventListener('click', () => {
     runRewardedAd('Activando Escudo Inicial 🛡️', () => {
@@ -579,6 +626,7 @@
     const nick = document.getElementById('input-nick').value;
     const [code, flag] = document.getElementById('input-country').value.split('|');
     Store.saveProfile(nick, code, flag);
+    syncStartIdentityInputs();
     refreshHeader();
     renderLeaderboard();
     modalProfile.classList.add('hidden');
@@ -627,6 +675,7 @@
 
   // Init UI
   document.getElementById('daily-tag').textContent = `(${Store.getTodayKey().slice(5)})`;
+  syncStartIdentityInputs();
   refreshHeader();
   refreshOverlayMode();
   renderMiniMissions();
