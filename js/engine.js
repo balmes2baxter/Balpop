@@ -382,6 +382,7 @@ window.HyperPulseEngine = (function () {
       hazards.forEach((h) => spawnExplosionFX(h.x, h.y, '#ff3864', false));
       hazards = [];
       boss = null;
+      window.PlatformSDK && window.PlatformSDK.happytime();
       callbacks.onBanner && callbacks.onBanner('🏆 ¡NÚCLEO JEFE ELIMINADO!');
     } else {
       spawnPopup(boss.x, boss.y - 26, `💥 ${reason}! (${boss.hp} HP)`, '#00f0ff', 18);

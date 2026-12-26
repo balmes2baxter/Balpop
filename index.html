@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Outfit:wght@400;600;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
 </head>
 <body>
   <!-- ANIMATED STUDIO SPLASH SCREEN: BALMES GAMES -->
@@ -65,11 +66,11 @@
     </div>
 
     <nav class="nav-tabs">
-      <button class="nav-btn active" data-tab="play">🎮 Jugar</button>
+      <button class="nav-btn active" data-tab="play" id="nav-play">🎮 Jugar</button>
       <button class="nav-btn lb-nav-btn" id="btn-open-lb">🏆 Top Mundial</button>
-      <button class="nav-btn" data-tab="shop">⚙️ Mejoras</button>
-      <button class="nav-btn" data-tab="missions">🎯 Misiones <span class="notif-dot hidden" id="missions-dot"></span></button>
-      <button class="nav-btn vip-nav" id="btn-vip-open">👑 VIP</button>
+      <button class="nav-btn" data-tab="shop" id="nav-shop">⚙️ Mejoras</button>
+      <button class="nav-btn" data-tab="missions" id="nav-missions">🎯 Misiones <span class="notif-dot hidden" id="missions-dot"></span></button>
+      <button class="nav-btn vip-nav" id="btn-vip-open">🎁 Gratis</button>
     </nav>
 
     <div class="topbar-right">
@@ -82,6 +83,7 @@
         <span id="profile-flag">🇨🇴</span>
         <span id="profile-name">Jugador</span>
       </button>
+      <button class="icon-btn" id="btn-lang" title="Switch language ES/EN" style="font-size:0.72rem;font-weight:900;">ES</button>
       <button class="icon-btn" id="btn-music" title="Música synthwave">🎵</button>
       <button class="icon-btn" id="btn-sfx" title="Efectos de sonido">🔊</button>
     </div>
@@ -313,21 +315,15 @@
     </div>
   </div>
 
-  <!-- MODAL: VIP / NO-ADS PREVIEW -->
+  <!-- MODAL: FREE CRYSTAL CHEST (CrazyGames Rewarded Ad Compliant) -->
   <div class="modal-backdrop hidden" id="modal-vip">
     <div class="modal-card center">
-      <div class="vip-kicker">👑 PAQUETE DE MONETIZACIÓN (DEMO)</div>
-      <h3>BALPOP! VIP · $2.99 pago único</h3>
-      <p class="modal-desc">Monetización justa sin volver el juego "pay-to-win":</p>
-      <ul class="vip-list">
-        <li>✅ Recompensas instantáneas sin esperar anuncios</li>
-        <li>✅ Corona dorada 👑 junto a tu nombre en el Top Mundial</li>
-        <li>✅ Nave exclusiva <strong>Corona Leyenda</strong> desbloqueada</li>
-        <li>✅ +25% Cristales cosméticos en cada partida</li>
-      </ul>
+      <div class="vip-kicker">🎁 RECOMPENSA DIARIA</div>
+      <h3 id="bonus-title">🎁 Cofre de Cristales Gratis</h3>
+      <p class="modal-desc" id="bonus-desc">Mira un anuncio corto para recibir <strong>+75 💎 Cristales</strong> al instante y desbloquear mejoras o naves más rápido.</p>
       <div class="modal-row">
         <button class="btn-ghost" id="btn-vip-close">Cerrar</button>
-        <button class="btn-amber" id="btn-vip-demo">Activar VIP (Modo Prueba)</button>
+        <button class="btn-amber" id="btn-vip-demo"><span class="ad-chip">🎬 AD</span> <span id="bonus-btn-txt">Reclamar +75 💎</span></button>
       </div>
     </div>
   </div>
@@ -362,6 +358,8 @@
     </div>
   </div>
 
+  <script src="js/i18n.js"></script>
+  <script src="js/sdk.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/store.js"></script>
   <script src="js/engine.js"></script>

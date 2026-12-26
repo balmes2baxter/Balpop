@@ -3,6 +3,7 @@ window.AudioEngine = (function () {
   let ctx = null;
   let sfxOn = true;
   let musicOn = false;
+  let adMuted = false;
   let beatTimer = null;
   let step = 0;
   let currentWave = 1;
@@ -20,7 +21,7 @@ window.AudioEngine = (function () {
   }
 
   function tone(freq, dur, type = 'sine', vol = 0.12, slide = null) {
-    if (!sfxOn) return;
+    if (!sfxOn || adMuted) return;
     const c = getCtx();
     if (!c) return;
     const now = c.currentTime;
@@ -38,7 +39,7 @@ window.AudioEngine = (function () {
   }
 
   function tickMusic() {
-    if (!musicOn) return;
+    if (!musicOn || adMuted) return;
     const c = getCtx();
     if (!c) return;
     const now = c.currentTime;
@@ -94,6 +95,16 @@ window.AudioEngine = (function () {
 
   return {
     setWave(w) { currentWave = w; },
+    setAdMuted(flag) {
+      adMuted = !!flag;
+      if (adMuted) {
+        stopMusic();
+        if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
+      } else {
+        if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+        if (musicOn) startMusic();
+      }
+    },
     isSfxOn: () => sfxOn,
     isMusicOn: () => musicOn,
     toggleSfx() { sfxOn = !sfxOn; return sfxOn; },

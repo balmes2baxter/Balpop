@@ -3,6 +3,10 @@
   const Store = window.GameStore;
   const Engine = window.HyperPulseEngine;
   const Audio = window.AudioEngine;
+  const SDK = window.PlatformSDK;
+  const I18N = window.I18N;
+  const tr = (k) => (I18N ? I18N.t(k) : k);
+  let runsCompleted = 0;
 
   let activeMode = 'classic'; // 'classic' | 'daily'
   let lbScope = 'world';      // 'world' | 'country' | 'daily'
@@ -131,20 +135,16 @@
     profileSkinEl.textContent = st.vip ? '👑' : sk.icon;
     profileFlagEl.textContent = st.profile.flag;
     profileNameEl.textContent = st.profile.name;
-    missionsDot.classList.toggle('hidden', !Store.hasClaimableMissions());
-    document.getElementById('btn-vip-demo').textContent = st.vip
-      ? 'Desactivar VIP (Prueba)'
-      : 'Activar VIP (Modo Prueba)';
+    const dot = document.getElementById('missions-dot');
+    if (dot) dot.classList.toggle('hidden', !Store.hasClaimableMissions());
   }
 
   function refreshOverlayMode() {
     const isDaily = activeMode === 'daily';
     overlayChip.textContent = isDaily
-      ? `📅 RETO DIARIO (${Store.getTodayKey().slice(5)}) · 100% IGUALADO`
-      : '⚡ MODO CLÁSICO · MEJORAS ACTIVAS';
-    overlayDesc.innerHTML = isDaily
-      ? 'Todos los jugadores del mundo enfrentan exactamente la <strong>misma oleada y patrones</strong> hoy sin ventajas de tienda.'
-      : 'Esquiva peligros, roza proyectiles para cargar <strong>OVERDRIVE x2</strong> y escala hasta el <strong>#1 Mundial</strong>.';
+      ? `${tr('modeDailyChip')} (${Store.getTodayKey().slice(5)})`
+      : tr('modeClassicChip');
+    overlayDesc.innerHTML = isDaily ? tr('descDaily') : tr('descClassic');
     pregameBoostRow.classList.toggle('hidden', isDaily);
     btnFreeShield.classList.toggle('hidden', pregameBonusShield);
     shieldArmedBadge.classList.toggle('hidden', !pregameBonusShield);
@@ -389,38 +389,92 @@
   }
 
   function runRewardedAd(title, onComplete) {
-    // VIP skips ads instantly!
-    if (Store.getState().vip) {
-      Audio.powerup();
-      onComplete && onComplete();
-      return;
-    }
-    if (adTimer) clearInterval(adTimer);
-    document.getElementById('ad-title').textContent = title;
-    const tEl = document.getElementById('ad-timer');
-    const bEl = document.getElementById('ad-bar');
-    tEl.textContent = '3';
-    bEl.style.width = '0%';
-    modalAd.classList.remove('hidden');
-
-    const startTs = performance.now();
-    const totalMs = 2200;
-    adTimer = setInterval(() => {
-      const el = performance.now() - startTs;
-      bEl.style.width = `${Math.min(100, (el / totalMs) * 100)}%`;
-      tEl.textContent = Math.max(1, Math.ceil((totalMs - el) / 730));
-      if (el >= totalMs) {
-        clearInterval(adTimer);
-        adTimer = null;
-        modalAd.classList.add('hidden');
+    // Use real CrazyGames SDK v3 Rewarded Ad when inside CrazyGames; clean fallback modal outside
+    SDK.requestAd('rewarded', {
+      onStart: () => {
+        if (Engine.getState() === 'playing') Engine.togglePause();
+      },
+      onReward: () => {
         onComplete && onComplete();
+      },
+      onFinish: (ok = true) => {
+        if (ok === false) {
+          showToast(I18N.getLang() === 'en' ? 'Ad unavailable right now' : 'Anuncio no disponible ahora');
+        }
+      },
+      onFallback: () => {
+        if (adTimer) clearInterval(adTimer);
+        document.getElementById('ad-title').textContent = title;
+        const tEl = document.getElementById('ad-timer');
+        const bEl = document.getElementById('ad-bar');
+        tEl.textContent = '3';
+        bEl.style.width = '0%';
+        modalAd.classList.remove('hidden');
+
+        const startTs = performance.now();
+        const totalMs = 2000;
+        adTimer = setInterval(() => {
+          const el = performance.now() - startTs;
+          bEl.style.width = `${Math.min(100, (el / totalMs) * 100)}%`;
+          tEl.textContent = Math.max(1, Math.ceil((totalMs - el) / 660));
+          if (el >= totalMs) {
+            clearInterval(adTimer);
+            adTimer = null;
+            modalAd.classList.add('hidden');
+            onComplete && onComplete();
+          }
+        }, 55);
       }
-    }, 55);
+    });
   }
 
   function syncPauseBtn(st) {
     const btn = document.getElementById('btn-pause');
-    if (btn) btn.textContent = st === 'paused' ? '▶ Reanudar' : '⏸ Pausa';
+    if (btn) btn.textContent = st === 'paused' ? tr('resume') : tr('pause');
+    if (st === 'playing') SDK.gameplayStart();
+    else SDK.gameplayStop();
+  }
+
+  function applyLanguage() {
+    const btnLang = document.getElementById('btn-lang');
+    if (btnLang) btnLang.textContent = I18N.getLang().toUpperCase();
+    const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    const setHtml = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+
+    setTxt('nav-play', tr('play'));
+    setTxt('btn-open-lb', tr('top'));
+    setTxt('nav-shop', tr('shop'));
+    const navM = document.getElementById('nav-missions');
+    if (navM) navM.innerHTML = `${tr('missions')} <span class="notif-dot ${Store.hasClaimableMissions() ? '' : 'hidden'}" id="missions-dot"></span>`;
+    setTxt('btn-vip-open', tr('bonus'));
+    setTxt('btn-start-run', tr('playNow'));
+    setTxt('btn-restart', tr('restart'));
+    setTxt('btn-emp-mobile', tr('fireEmp'));
+    setTxt('bonus-title', tr('bonusTitle'));
+    setHtml('bonus-desc', tr('bonusDesc'));
+    setTxt('bonus-btn-txt', tr('bonusBtn'));
+    setTxt('btn-vip-close', tr('close'));
+    setTxt('go-retry', tr('playAgain'));
+    setTxt('btn-goto-missions', tr('seeAll'));
+
+    const lblName = document.querySelector('.start-name-label');
+    if (lblName) lblName.textContent = tr('nameLabel');
+    if (startNickInput) startNickInput.placeholder = tr('namePlaceholder');
+    const shieldBadge = document.getElementById('shield-armed-badge');
+    if (shieldBadge) shieldBadge.textContent = tr('shieldArmed');
+    if (btnFreeShield) btnFreeShield.innerHTML = `<span class="ad-chip">🎬 AD</span> ${tr('freeShield')}`;
+    const ctrlWrap = document.querySelector('.controls-mini');
+    if (ctrlWrap) ctrlWrap.innerHTML = tr('controls').map((c) => `<span>${c}</span>`).join('');
+
+    const scopeMap = { world: 'world', country: 'country', daily: 'today' };
+    scopeBtns.forEach((b) => { b.textContent = tr(scopeMap[b.dataset.scope] || 'world'); });
+
+    const modeMap = { classic: tr('classic'), daily: `${tr('daily')} <span id="daily-tag">(${Store.getTodayKey().slice(5)})</span>` };
+    modeBtns.forEach((b) => { b.innerHTML = modeMap[b.dataset.mode]; });
+
+    syncPauseBtn(Engine.getState());
+    refreshOverlayMode();
+    renderLeaderboard();
   }
 
   function startNewRun() {
@@ -479,12 +533,14 @@
 
     const tag = document.getElementById('go-tag');
     if (res.isNewRecord && stats.score > 0) {
-      tag.textContent = '🏆 ¡NUEVO RÉCORD PERSONAL!';
+      tag.textContent = tr('newRecord');
       tag.classList.add('record');
+      SDK.happytime();
     } else {
-      tag.textContent = 'FIN DE LA PARTIDA';
+      tag.textContent = tr('gameOver');
       tag.classList.remove('record');
     }
+    runsCompleted++;
 
     document.getElementById('go-score').textContent = fmt(stats.score);
     document.getElementById('go-rank').textContent = me
@@ -633,76 +689,114 @@
     Audio.click();
   });
 
-  // VIP modal
+  // Free Crystal Chest modal (Rewarded Ad)
   document.getElementById('btn-vip-open').addEventListener('click', () => {
     Audio.click();
-    refreshHeader();
+    if (Engine.getState() === 'playing') Engine.togglePause();
     modalVip.classList.remove('hidden');
   });
   document.getElementById('btn-vip-close').addEventListener('click', () => modalVip.classList.add('hidden'));
   document.getElementById('btn-vip-demo').addEventListener('click', () => {
-    const isVip = Store.toggleVipDemo();
-    refreshHeader();
-    renderShop();
-    renderLeaderboard();
     modalVip.classList.add('hidden');
-    Audio.powerup();
-    showToast(isVip ? '👑 ¡VIP activado! Anuncios instantáneos + Corona' : 'VIP desactivado');
+    runRewardedAd(tr('bonusTitle'), () => {
+      Store.addBits(75);
+      refreshHeader();
+      renderShop();
+      Audio.powerup();
+      showToast(I18N.getLang() === 'en' ? '💎 Claimed +75 Crystals!' : '💎 ¡Reclamaste +75 Cristales!');
+    });
+  });
+
+  // Language switcher
+  const btnLang = document.getElementById('btn-lang');
+  if (btnLang) {
+    btnLang.addEventListener('click', () => {
+      Audio.click();
+      I18N.toggle();
+      applyLanguage();
+    });
+  }
+
+  // Auto-pause & mute when switching browser tab (CrazyGames QA best practice)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      Audio.setAdMuted(true);
+      if (Engine.getState() === 'playing') Engine.togglePause();
+    } else {
+      Audio.setAdMuted(false);
+    }
   });
 
   // Game Over actions
   document.getElementById('go-revive').addEventListener('click', () => {
     modalGameOver.classList.add('hidden');
-    runRewardedAd('Reviviendo con Escudo 🛡️', () => Engine.revive());
+    runRewardedAd(tr('reviveBtn'), () => {
+      Engine.revive();
+      SDK.gameplayStart();
+    });
   });
   document.getElementById('go-double-bits').addEventListener('click', () => {
-    runRewardedAd('Duplicando Cristales 💎 x2', () => {
+    runRewardedAd(tr('doubleBtn'), () => {
       doubledBits = true;
       Store.addBits(lastEarnedBits);
       refreshHeader();
       document.getElementById('go-bits').textContent = `+${lastEarnedBits * 2} 💎`;
       document.getElementById('go-double-bits').classList.add('hidden');
       Audio.powerup();
-      showToast(`💎 ¡Ganaste +${lastEarnedBits} Cristales extra!`);
+      showToast(I18N.getLang() === 'en' ? `💎 +${lastEarnedBits} Bonus Crystals!` : `💎 ¡Ganaste +${lastEarnedBits} Cristales extra!`);
     });
   });
-  document.getElementById('go-retry').addEventListener('click', () => { Audio.click(); startNewRun(); });
+  document.getElementById('go-retry').addEventListener('click', () => {
+    Audio.click();
+    // Gentle midgame ad on CrazyGames every 3rd completed run
+    if (SDK.isCrazyGames() && runsCompleted > 0 && runsCompleted % 3 === 0) {
+      modalGameOver.classList.add('hidden');
+      SDK.requestAd('midgame', {
+        onFinish: () => startNewRun()
+      });
+    } else {
+      startNewRun();
+    }
+  });
   document.getElementById('go-shop').addEventListener('click', () => {
     modalGameOver.classList.add('hidden');
     startOverlay.classList.remove('hidden');
     switchTab('shop');
   });
 
-  // Init UI
+  // Init UI + CrazyGames SDK v3
   document.getElementById('daily-tag').textContent = `(${Store.getTodayKey().slice(5)})`;
   syncStartIdentityInputs();
   refreshHeader();
-  refreshOverlayMode();
+  applyLanguage();
   renderMiniMissions();
   updateHUD({ score: 0, mult: 1, wave: 1, empCharge: 100, odPct: 0, odActive: false }, true);
 
-  // Animated Studio Splash Screen (BALMES GAMES)
+  // Animated Studio Splash Screen (BALMES GAMES) + SDK loading hooks
   (function runSplash() {
     const splash = document.getElementById('splash-screen');
     const bar = document.getElementById('splash-bar-fill');
     const pctEl = document.getElementById('splash-pct');
     const statusEl = document.getElementById('splash-status');
-    if (!splash) return;
+    SDK.init().then(() => SDK.loadingStart());
+    if (!splash) { SDK.loadingStop(); return; }
 
+    const sTexts = tr('splashSteps');
     const steps = [
-      { at: 0,  txt: 'Iniciando Balmes Games...' },
-      { at: 35, txt: 'Cargando motor bubble turbo...' },
-      { at: 70, txt: 'Sincronizando Top Mundial...' },
-      { at: 95, txt: '¡Listo para jugar BALPOP!' }
+      { at: 0,  txt: sTexts[0] },
+      { at: 35, txt: sTexts[1] },
+      { at: 70, txt: sTexts[2] },
+      { at: 95, txt: sTexts[3] }
     ];
 
     let done = false;
-    const duration = 2100;
+    const duration = 2000;
     const start = performance.now();
 
     function finishSplash() {
       if (done) return;
       done = true;
+      SDK.loadingStop();
       if (bar) bar.style.width = '100%';
       if (pctEl) pctEl.textContent = '100%';
       splash.classList.add('fade-out');
