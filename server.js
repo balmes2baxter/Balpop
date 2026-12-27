@@ -1,6 +1,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 
 const PORT = process.env.PORT || 4822;
 const ROOT = __dirname;
@@ -8,6 +9,7 @@ const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.json': 'application/json'
@@ -28,6 +30,14 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream' });
     res.end(data);
   });
-}).listen(PORT, '127.0.0.1', () => {
-  console.log(`BALPOP! (Balmes Games) corriendo en http://localhost:${PORT}`);
+}).listen(PORT, '0.0.0.0', () => {
+  console.log(`BALPOP! (Balmes Games) local: http://localhost:${PORT}`);
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) {
+        console.log(`BALPOP! en tu teléfono (${name}): http://${net.address}:${PORT}`);
+      }
+    }
+  }
 });

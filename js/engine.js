@@ -1448,7 +1448,7 @@ window.HyperPulseEngine = (function () {
 
   function pointerPos(e) {
     const rect = canvas.getBoundingClientRect();
-    const lift = e.pointerType === 'touch' ? 32 : 0;
+    const lift = e.pointerType === 'touch' ? 48 : 0;
     return {
       x: ((e.clientX - rect.left) / rect.width) * W,
       y: ((e.clientY - rect.top) / rect.height) * H - lift
@@ -1466,15 +1466,27 @@ window.HyperPulseEngine = (function () {
     // Pre-warm common glow sprites so frame 1 is instant!
     ['#00f5a0', '#00f0ff', '#ffb703', '#ff3864', '#ec4899', '#fb923c', '#c084fc', '#fde047'].forEach(getGlow);
 
+    let activeTouchCount = 0;
     canvas.addEventListener('pointermove', (e) => {
       if (state !== 'playing') return;
       targetPos = pointerPos(e);
     });
     canvas.addEventListener('pointerdown', (e) => {
       if (state !== 'playing') return;
+      if (e.pointerType === 'touch') {
+        activeTouchCount++;
+        // Second finger tap on mobile triggers EMP without lifting your steering thumb!
+        if (activeTouchCount >= 2 && empCharge >= 100) {
+          triggerEMP();
+          return;
+        }
+      }
       targetPos = pointerPos(e);
       if (e.pointerType === 'mouse' && empCharge >= 100) triggerEMP();
     });
+    const decTouch = (e) => { if (e.pointerType === 'touch') activeTouchCount = Math.max(0, activeTouchCount - 1); };
+    window.addEventListener('pointerup', decTouch);
+    window.addEventListener('pointercancel', decTouch);
 
     window.addEventListener('keydown', (e) => {
       const tag = document.activeElement && document.activeElement.tagName;

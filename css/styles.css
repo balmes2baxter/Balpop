@@ -25,6 +25,8 @@ html, body {
   color: var(--text);
   font-family: var(--font-main);
   overflow-x: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
 }
 
 .bg-grid {
@@ -633,3 +635,62 @@ html, body {
 .go-stats-grid span { display: block; font-size: 0.66rem; color: var(--muted); }
 .go-stats-grid strong { font-family: var(--font-mono); font-size: 0.95rem; }
 .go-buttons { display: flex; flex-direction: column; gap: 8px; }
+
+/* MOBILE PHONE OPTIMIZATION (Native App Feel) */
+@media (max-width: 640px) {
+  .topbar {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .brand-sub { display: none; }
+  .brand-logo { width: 30px; height: 30px; font-size: 1rem; }
+  .brand-title { font-size: 0.95rem; }
+  .nav-tabs {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    padding: 3px;
+  }
+  .nav-btn {
+    flex: 1;
+    padding: 6px 4px;
+    font-size: 0.72rem;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .topbar-right { gap: 5px; }
+  .profile-pill { padding: 4px 8px; font-size: 0.74rem; max-width: 112px; overflow: hidden; }
+  .profile-pill #profile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bits-pill { padding: 4px 8px; font-size: 0.76rem; }
+  .icon-btn { width: 30px; height: 30px; font-size: 0.82rem; }
+
+  .main-wrap { padding: 6px 6px 14px; }
+  .hero-stage {
+    padding: 8px;
+    border-radius: 16px;
+    gap: 6px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .stage-meta-bar { gap: 6px; }
+  .rival-box { min-width: 130px; padding: 3px 8px; }
+  .compact-hud { padding: 6px 8px; gap: 5px; }
+  .hud-val { font-size: 0.96rem; }
+  .hud-stat.main-score .hud-val { font-size: 1.15rem; }
+
+  #game-canvas {
+    max-height: calc(100dvh - 255px);
+    border-radius: 13px;
+  }
+  .overlay-box h2 { font-size: 1.9rem; }
+  .overlay-desc { font-size: 0.78rem; margin-bottom: 8px; }
+  .controls-mini { display: none; }
+
+  .arena-actions { gap: 6px; }
+  .btn-emp-touch {
+    padding: 13px 16px;
+    font-size: 0.96rem;
+    max-width: none;
+  }
+  .btn-ghost { padding: 10px 12px; font-size: 0.8rem; }
+}
