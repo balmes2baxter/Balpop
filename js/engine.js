@@ -3,6 +3,10 @@ window.HyperPulseEngine = (function () {
   const W = 580;
   const H = 500;
   const MAX_BUBBLES = 180;
+  // FAIR COMPETITIVE STANDARD: identical physics & top speed across Mouse, Keyboard, Tablet & Mobile Joystick
+  const BASE_SPEED = 310;
+  const OD_SPEED = 355;
+  const ACCEL_RATE = 18;
 
   const WAVE_THEMES = [
     { grid: 'rgba(0, 245, 160, 0.07)', accent: '#00f5a0' },
@@ -80,7 +84,7 @@ window.HyperPulseEngine = (function () {
   let targetPos = null;
   let keys = {};
   let joystick = { x: 0, y: 0 };
-  let joyVel = { x: 0, y: 0 };
+  let moveVel = { x: 0, y: 0 };
 
   let orbs = [];
   let hazards = [];
@@ -126,6 +130,14 @@ window.HyperPulseEngine = (function () {
 
   let revivedOnce = false;
   let runStats = { orbs: 0, grazes: 0, kills: 0, overdrives: 0 };
+  // Anti-cheat integrity state (closure-protected)
+  let runWallStart = 0;
+  let runPausedWallMs = 0;
+  let pauseWallStart = 0;
+  let speedhackStrikes = 0;
+  let scoreSalt = 0x5a3c91;
+  let shadowScore = 0;
+  let bossKills = 0;
 
   // --- JUICY BUBBLE FX HELPERS ---
   function kickShipPop(boost = 1.48) {
@@ -222,8 +234,35 @@ window.HyperPulseEngine = (function () {
   }
 
   function addScore(pts) {
+    if (!Number.isFinite(pts) || pts <= 0) return;
     const odMult = odActive > 0 ? 2 : 1;
-    score += pts * odMult;
+    const gain = Math.min(8000, pts * odMult);
+    score += gain;
+    shadowScore = Math.floor(score) ^ scoreSalt;
+  }
+
+  function validateRunIntegrity() {
+    const cleanScore = Math.floor(score);
+    const shadowOk = (cleanScore ^ scoreSalt) === shadowScore;
+    const wallSec = Math.max(0.5, (Date.now() - runWallStart - runPausedWallMs) / 1000);
+    // Reject obvious speedhacks (game clock running >1.35x faster than real wall clock)
+    const clockDriftRatio = elapsed / wallSec;
+    const speedOk = speedhackStrikes < 4 && clockDriftRatio <= 1.35;
+    // Theoretical maximum score ceiling based on verified run telemetry
+    const maxTheoretical =
+      Math.ceil(elapsed * 24 * 24) +
+      runStats.orbs * 1250 +
+      runStats.grazes * 1850 +
+      runStats.kills * 1850 +
+      bossKills * 6500 +
+      500;
+    const scoreOk = cleanScore >= 0 && cleanScore <= maxTheoretical;
+    return {
+      valid: shadowOk && speedOk && scoreOk,
+      wallSec: Number(wallSec.toFixed(2)),
+      elapsedSec: Number(elapsed.toFixed(2)),
+      bossKills
+    };
   }
 
   function addOverdrive(amount) {
@@ -373,6 +412,7 @@ window.HyperPulseEngine = (function () {
     spawnExplosionFX(boss.x, boss.y, '#00f0ff', true);
 
     if (boss.hp <= 0) {
+      bossKills++;
       const reward = 800 * Math.max(1, Math.min(mult, 4));
       addScore(reward);
       runStats.kills += 5;
@@ -472,14 +512,17 @@ window.HyperPulseEngine = (function () {
     });
     spawnPopup(ix, iy - 28, '💥 ¡IMPACTO!', '#ff3864', 26);
     window.AudioEngine.gameOver();
+    const integrity = validateRunIntegrity();
     pendingGameOver = {
-      score: Math.floor(score),
+      score: integrity.valid ? Math.floor(score) : 0,
+      flagged: !integrity.valid,
+      integrity,
       wave,
       grazes: runStats.grazes,
       orbs: runStats.orbs,
       kills: runStats.kills,
       overdrives: runStats.overdrives,
-      canRevive: !revivedOnce
+      canRevive: !revivedOnce && integrity.valid
     };
   }
 
@@ -616,6 +659,13 @@ window.HyperPulseEngine = (function () {
       const add = Math.floor(survAcc);
       survAcc -= add;
       score += add;
+      shadowScore = Math.floor(score) ^ scoreSalt;
+    }
+
+    // Periodic wall-clock speedhack check
+    if (elapsed > 3 && Math.floor(elapsed) !== Math.floor(elapsed - dt)) {
+      const wallSec = Math.max(1, (Date.now() - runWallStart - runPausedWallMs) / 1000);
+      if (elapsed / wallSec > 1.32) speedhackStrikes++;
     }
 
     // EMP charge
@@ -632,53 +682,55 @@ window.HyperPulseEngine = (function () {
       }
     }
 
-    // Ultra-snappy Movement
+    // UNIFIED FAIR MOVEMENT: identical BASE_SPEED / OD_SPEED across Mouse, Keyboard & Mobile Joystick!
     const prevX = player.x;
     const prevY = player.y;
+    const maxSp = odActive > 0 ? OD_SPEED : BASE_SPEED;
     let kx = 0, ky = 0;
     if (keys['ArrowLeft'] || keys['KeyA']) kx -= 1;
     if (keys['ArrowRight'] || keys['KeyD']) kx += 1;
     if (keys['ArrowUp'] || keys['KeyW']) ky -= 1;
     if (keys['ArrowDown'] || keys['KeyS']) ky += 1;
 
+    let desiredVx = 0;
+    let desiredVy = 0;
     const joyMag = Math.hypot(joystick.x, joystick.y);
     const deadzone = 0.14;
+
     if (joyMag > deadzone) {
       targetPos = null;
       const norm = Math.min(1, (joyMag - deadzone) / (1 - deadzone));
-      // Smooth non-linear curve: surgical precision on small tilts, balanced standard top speed
-      const curved = Math.pow(norm, 1.55);
-      const maxSp = odActive > 0 ? 330 : 285;
-      const desiredVx = (joystick.x / joyMag) * maxSp * curved;
-      const desiredVy = (joystick.y / joyMag) * maxSp * curved;
-      const accel = 1 - Math.exp(-16 * dt);
-      joyVel.x += (desiredVx - joyVel.x) * accel;
-      joyVel.y += (desiredVy - joyVel.y) * accel;
-      player.x += joyVel.x * dt;
-      player.y += joyVel.y * dt;
-    } else if (Math.hypot(joyVel.x, joyVel.y) > 4 && kx === 0 && ky === 0 && !targetPos) {
-      // Gentle brake when releasing thumbstick
-      const brake = Math.pow(0.72, dt * 60);
-      joyVel.x *= brake;
-      joyVel.y *= brake;
-      player.x += joyVel.x * dt;
-      player.y += joyVel.y * dt;
+      const curved = Math.pow(norm, 1.45);
+      desiredVx = (joystick.x / joyMag) * maxSp * curved;
+      desiredVy = (joystick.y / joyMag) * maxSp * curved;
     } else if (kx !== 0 || ky !== 0) {
-      joyVel.x = 0; joyVel.y = 0;
       targetPos = null;
       const len = Math.hypot(kx, ky) || 1;
-      const sp = odActive > 0 ? 440 : 370;
-      player.x += (kx / len) * sp * dt;
-      player.y += (ky / len) * sp * dt;
+      desiredVx = (kx / len) * maxSp;
+      desiredVy = (ky / len) * maxSp;
     } else if (targetPos) {
-      joyVel.x = 0; joyVel.y = 0;
-      // Razor-sharp responsive tracking on desktop mouse
-      const follow = 1 - Math.exp(-38 * dt);
-      player.x += (targetPos.x - player.x) * follow;
-      player.y += (targetPos.y - player.y) * follow;
-    } else {
-      joyVel.x = 0; joyVel.y = 0;
+      const dx = targetPos.x - player.x;
+      const dy = targetPos.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 3) {
+        // Same exact max speed cap as joystick & keyboard; gentle ramp within 28px so no jitter at cursor
+        const factor = Math.min(1, dist / 28);
+        desiredVx = (dx / dist) * maxSp * factor;
+        desiredVy = (dy / dist) * maxSp * factor;
+      }
     }
+
+    const accel = 1 - Math.exp(-ACCEL_RATE * dt);
+    moveVel.x += (desiredVx - moveVel.x) * accel;
+    moveVel.y += (desiredVy - moveVel.y) * accel;
+    // Hard speed clamp guarantee
+    const curSp = Math.hypot(moveVel.x, moveVel.y);
+    if (curSp > maxSp) {
+      moveVel.x = (moveVel.x / curSp) * maxSp;
+      moveVel.y = (moveVel.y / curSp) * maxSp;
+    }
+    player.x += moveVel.x * dt;
+    player.y += moveVel.y * dt;
 
     player.x = Math.max(player.r + 4, Math.min(W - player.r - 4, player.x));
     player.y = Math.max(player.r + 4, Math.min(H - player.r - 4, player.y));
@@ -1360,6 +1412,18 @@ window.HyperPulseEngine = (function () {
       if (player.invuln <= 0 || Math.floor(clock * 16) % 2 === 0) {
         drawShip(ctx, player.x, player.y, player.angle, player.r, skin, odActive > 0, player.scale, player.stretch);
       }
+
+      // Subtle desktop mouse aim reticle so standard-speed steering feels crisp
+      if (targetPos && state === 'playing') {
+        ctx.save();
+        ctx.globalAlpha = 0.4;
+        ctx.strokeStyle = skin.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(targetPos.x, targetPos.y, 7, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Glossy Bubble Particles
@@ -1545,7 +1609,7 @@ window.HyperPulseEngine = (function () {
     targetPos = null;
     keys = {};
     joystick = { x: 0, y: 0 };
-    joyVel = { x: 0, y: 0 };
+    moveVel = { x: 0, y: 0 };
     orbs = [];
     hazards = [];
     lasers = [];
@@ -1584,6 +1648,13 @@ window.HyperPulseEngine = (function () {
     pendingGameOver = null;
     revivedOnce = false;
     runStats = { orbs: 0, grazes: 0, kills: 0, overdrives: 0 };
+    bossKills = 0;
+    scoreSalt = (Math.floor(Math.random() * 0x7fffff) | 0x10101);
+    shadowScore = 0 ^ scoreSalt;
+    runWallStart = Date.now();
+    runPausedWallMs = 0;
+    pauseWallStart = 0;
+    speedhackStrikes = 0;
 
     window.AudioEngine.setWave(1);
     spawnRing(W / 2, H / 2, 10, 95, skin.color, 5, 0.16, 0.22);
@@ -1595,8 +1666,17 @@ window.HyperPulseEngine = (function () {
   }
 
   function togglePause() {
-    if (state === 'playing') state = 'paused';
-    else if (state === 'paused') { state = 'playing'; lastTime = performance.now(); }
+    if (state === 'playing') {
+      state = 'paused';
+      pauseWallStart = Date.now();
+    } else if (state === 'paused') {
+      state = 'playing';
+      if (pauseWallStart > 0) {
+        runPausedWallMs += Date.now() - pauseWallStart;
+        pauseWallStart = 0;
+      }
+      lastTime = performance.now();
+    }
     callbacks.onPauseChange && callbacks.onPauseChange(state);
     return state;
   }
@@ -1604,7 +1684,7 @@ window.HyperPulseEngine = (function () {
   function stopToIdle() {
     state = 'idle';
     joystick = { x: 0, y: 0 };
-    joyVel = { x: 0, y: 0 };
+    moveVel = { x: 0, y: 0 };
   }
 
   function setJoystick(x, y) {
@@ -1612,7 +1692,7 @@ window.HyperPulseEngine = (function () {
     joystick.y = Math.max(-1, Math.min(1, y || 0));
   }
 
-  return {
+  return Object.freeze({
     init,
     startRun,
     triggerEMP,
@@ -1621,5 +1701,5 @@ window.HyperPulseEngine = (function () {
     stopToIdle,
     setJoystick,
     getState: () => state
-  };
+  });
 })();

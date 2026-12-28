@@ -504,6 +504,7 @@
   function handleGameOver(stats) {
     const deltaStats = {
       score: stats.score,
+      flagged: !!stats.flagged,
       wave: stats.wave,
       orbs: Math.max(0, (stats.orbs || 0) - runCredited.orbs),
       grazes: Math.max(0, (stats.grazes || 0) - runCredited.grazes),
@@ -539,7 +540,10 @@
     const me = list.find((e) => e.isMe);
 
     const tag = document.getElementById('go-tag');
-    if (res.isNewRecord && stats.score > 0) {
+    if (stats.flagged) {
+      tag.textContent = I18N.getLang() === 'en' ? '⚠️ INVALID RUN (CLOCK TAMPER)' : '⚠️ PARTIDA NO VÁLIDA (RELOJ ALTERADO)';
+      tag.classList.remove('record');
+    } else if (res.isNewRecord && stats.score > 0) {
       tag.textContent = tr('newRecord');
       tag.classList.add('record');
       SDK.happytime();

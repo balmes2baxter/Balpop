@@ -125,6 +125,23 @@ window.GameStore = (function () {
     };
   }
 
+  function computeSig(st) {
+    const payload = [
+      st.bestClassic || 0,
+      st.bits || 0,
+      JSON.stringify(st.dailyScores || {}),
+      JSON.stringify(st.upgrades || {}),
+      (st.ownedSkins || []).join(','),
+      'bp-fair-v2'
+    ].join('|');
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < payload.length; i++) {
+      h ^= payload.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36);
+  }
+
   let state = load();
 
   function load() {
@@ -133,19 +150,33 @@ window.GameStore = (function () {
       if (raw) {
         const parsed = JSON.parse(raw);
         const def = defaultState();
-        return {
+        const merged = {
           ...def,
           ...parsed,
           profile: { ...def.profile, ...(parsed.profile || {}) },
           upgrades: { ...def.upgrades, ...(parsed.upgrades || {}) }
         };
+        // Reject manual localStorage tampering if signed save hash does not match
+        if (parsed._sig && parsed._sig !== computeSig(merged)) {
+          return def;
+        }
+        // Sanity clamp upgrade levels & scores
+        UPGRADES.forEach((u) => {
+          merged.upgrades[u.id] = Math.max(0, Math.min(u.max, Math.floor(merged.upgrades[u.id] || 0)));
+        });
+        merged.bestClassic = Math.max(0, Math.min(500000, Math.floor(merged.bestClassic || 0)));
+        merged.bits = Math.max(0, Math.min(250000, Math.floor(merged.bits || 0)));
+        return merged;
       }
     } catch {}
     return defaultState();
   }
 
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    try {
+      state._sig = computeSig(state);
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch {}
   }
 
   function ensureDailyMissions() {
@@ -272,7 +303,10 @@ window.GameStore = (function () {
 
   function recordRun(mode, stats) {
     ensureDailyMissions();
-    const s = Math.floor(stats.score || 0);
+    if (stats && stats.flagged) {
+      return { isNewRecord: false, earnedBits: 0, best: getBest(mode), flagged: true };
+    }
+    const s = Math.max(0, Math.min(500000, Math.floor(stats.score || 0)));
     const prevBest = getBest(mode);
     const isNewRecord = s > prevBest;
     if (isNewRecord) {
@@ -302,7 +336,8 @@ window.GameStore = (function () {
   }
 
   function addBits(amount) {
-    state.bits += Math.max(0, Math.floor(amount));
+    const safe = Math.max(0, Math.min(500, Math.floor(amount || 0)));
+    state.bits = Math.min(250000, state.bits + safe);
     save();
   }
 
@@ -386,7 +421,12 @@ window.GameStore = (function () {
     };
   }
 
-  return {
+  UPGRADES.forEach((u) => Object.freeze(u));
+  SKINS.forEach((s) => Object.freeze(s));
+  Object.freeze(UPGRADES);
+  Object.freeze(SKINS);
+
+  return Object.freeze({
     UPGRADES,
     SKINS,
     getState: () => state,
@@ -405,5 +445,5 @@ window.GameStore = (function () {
     saveProfile,
     toggleVipDemo,
     getModifiers
-  };
+  });
 })();
