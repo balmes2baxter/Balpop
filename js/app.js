@@ -679,7 +679,7 @@
     if (!zone || !base || !knob) return;
 
     let activeId = null;
-    const maxRadius = 42;
+    const maxRadius = 46;
 
     function updateStick(clientX, clientY) {
       const rect = base.getBoundingClientRect();

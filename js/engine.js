@@ -80,6 +80,7 @@ window.HyperPulseEngine = (function () {
   let targetPos = null;
   let keys = {};
   let joystick = { x: 0, y: 0 };
+  let joyVel = { x: 0, y: 0 };
 
   let orbs = [];
   let hazards = [];
@@ -641,23 +642,42 @@ window.HyperPulseEngine = (function () {
     if (keys['ArrowDown'] || keys['KeyS']) ky += 1;
 
     const joyMag = Math.hypot(joystick.x, joystick.y);
-    if (joyMag > 0.08) {
+    const deadzone = 0.14;
+    if (joyMag > deadzone) {
       targetPos = null;
-      const clampedMag = Math.min(1, joyMag);
-      const sp = (odActive > 0 ? 540 : 480) * clampedMag;
-      player.x += (joystick.x / joyMag) * sp * dt;
-      player.y += (joystick.y / joyMag) * sp * dt;
+      const norm = Math.min(1, (joyMag - deadzone) / (1 - deadzone));
+      // Smooth non-linear curve: surgical precision on small tilts, balanced standard top speed
+      const curved = Math.pow(norm, 1.55);
+      const maxSp = odActive > 0 ? 330 : 285;
+      const desiredVx = (joystick.x / joyMag) * maxSp * curved;
+      const desiredVy = (joystick.y / joyMag) * maxSp * curved;
+      const accel = 1 - Math.exp(-16 * dt);
+      joyVel.x += (desiredVx - joyVel.x) * accel;
+      joyVel.y += (desiredVy - joyVel.y) * accel;
+      player.x += joyVel.x * dt;
+      player.y += joyVel.y * dt;
+    } else if (Math.hypot(joyVel.x, joyVel.y) > 4 && kx === 0 && ky === 0 && !targetPos) {
+      // Gentle brake when releasing thumbstick
+      const brake = Math.pow(0.72, dt * 60);
+      joyVel.x *= brake;
+      joyVel.y *= brake;
+      player.x += joyVel.x * dt;
+      player.y += joyVel.y * dt;
     } else if (kx !== 0 || ky !== 0) {
+      joyVel.x = 0; joyVel.y = 0;
       targetPos = null;
       const len = Math.hypot(kx, ky) || 1;
-      const sp = odActive > 0 ? 520 : 460;
+      const sp = odActive > 0 ? 440 : 370;
       player.x += (kx / len) * sp * dt;
       player.y += (ky / len) * sp * dt;
     } else if (targetPos) {
+      joyVel.x = 0; joyVel.y = 0;
       // Razor-sharp responsive tracking on desktop mouse
       const follow = 1 - Math.exp(-38 * dt);
       player.x += (targetPos.x - player.x) * follow;
       player.y += (targetPos.y - player.y) * follow;
+    } else {
+      joyVel.x = 0; joyVel.y = 0;
     }
 
     player.x = Math.max(player.r + 4, Math.min(W - player.r - 4, player.x));
@@ -1525,6 +1545,7 @@ window.HyperPulseEngine = (function () {
     targetPos = null;
     keys = {};
     joystick = { x: 0, y: 0 };
+    joyVel = { x: 0, y: 0 };
     orbs = [];
     hazards = [];
     lasers = [];
@@ -1583,6 +1604,7 @@ window.HyperPulseEngine = (function () {
   function stopToIdle() {
     state = 'idle';
     joystick = { x: 0, y: 0 };
+    joyVel = { x: 0, y: 0 };
   }
 
   function setJoystick(x, y) {
