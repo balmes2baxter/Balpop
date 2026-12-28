@@ -205,11 +205,34 @@
           <div class="event-banner hidden" id="event-banner">⚡ OLEADA ESPECIAL</div>
         </div>
 
-        <!-- SLIM BOTTOM ACTION BAR -->
+        <!-- SLIM BOTTOM ACTION BAR (Desktop) -->
         <div class="arena-actions">
           <button class="btn-ghost" id="btn-pause">⏸ Pausa</button>
           <button class="btn-ghost" id="btn-restart">↻ Reiniciar</button>
           <button class="btn-emp-touch ready" id="btn-emp-mobile">⚡ DISPARAR EMP</button>
+        </div>
+
+        <!-- DEDICATED MOBILE JOYSTICK + EMP DOCK (Below arena — 0% screen obstruction!) -->
+        <div class="mobile-dock" id="mobile-dock">
+          <div class="joystick-zone" id="joystick-zone" aria-label="Joystick 360">
+            <div class="joystick-base" id="joystick-base">
+              <div class="joystick-cross"></div>
+              <div class="joystick-knob" id="joystick-knob"></div>
+            </div>
+            <span class="joystick-hint">JOYSTICK 360°</span>
+          </div>
+
+          <div class="mobile-right-pad">
+            <button class="emp-circle-btn ready" id="btn-emp-pad" aria-label="Disparar EMP">
+              <span class="emp-circle-icon">⚡</span>
+              <span class="emp-circle-lbl">EMP</span>
+              <span class="emp-circle-pct" id="emp-pad-pct">100%</span>
+            </button>
+            <div class="mobile-mini-btns">
+              <button class="mini-ctrl-btn" id="btn-pause-pad" title="Pausa">⏸</button>
+              <button class="mini-ctrl-btn" id="btn-restart-pad" title="Reiniciar">↻</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>

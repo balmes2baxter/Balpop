@@ -79,6 +79,7 @@ window.HyperPulseEngine = (function () {
   let player = null;
   let targetPos = null;
   let keys = {};
+  let joystick = { x: 0, y: 0 };
 
   let orbs = [];
   let hazards = [];
@@ -639,14 +640,21 @@ window.HyperPulseEngine = (function () {
     if (keys['ArrowUp'] || keys['KeyW']) ky -= 1;
     if (keys['ArrowDown'] || keys['KeyS']) ky += 1;
 
-    if (kx !== 0 || ky !== 0) {
+    const joyMag = Math.hypot(joystick.x, joystick.y);
+    if (joyMag > 0.08) {
+      targetPos = null;
+      const clampedMag = Math.min(1, joyMag);
+      const sp = (odActive > 0 ? 540 : 480) * clampedMag;
+      player.x += (joystick.x / joyMag) * sp * dt;
+      player.y += (joystick.y / joyMag) * sp * dt;
+    } else if (kx !== 0 || ky !== 0) {
       targetPos = null;
       const len = Math.hypot(kx, ky) || 1;
       const sp = odActive > 0 ? 520 : 460;
       player.x += (kx / len) * sp * dt;
       player.y += (ky / len) * sp * dt;
     } else if (targetPos) {
-      // Razor-sharp responsive tracking (zero sluggish feel!)
+      // Razor-sharp responsive tracking on desktop mouse
       const follow = 1 - Math.exp(-38 * dt);
       player.x += (targetPos.x - player.x) * follow;
       player.y += (targetPos.y - player.y) * follow;
@@ -1466,27 +1474,16 @@ window.HyperPulseEngine = (function () {
     // Pre-warm common glow sprites so frame 1 is instant!
     ['#00f5a0', '#00f0ff', '#ffb703', '#ff3864', '#ec4899', '#fb923c', '#c084fc', '#fde047'].forEach(getGlow);
 
-    let activeTouchCount = 0;
+    // Desktop mouse controls on canvas (touch uses the dedicated 360° joystick below so finger never blocks screen!)
     canvas.addEventListener('pointermove', (e) => {
-      if (state !== 'playing') return;
+      if (state !== 'playing' || e.pointerType === 'touch') return;
       targetPos = pointerPos(e);
     });
     canvas.addEventListener('pointerdown', (e) => {
-      if (state !== 'playing') return;
-      if (e.pointerType === 'touch') {
-        activeTouchCount++;
-        // Second finger tap on mobile triggers EMP without lifting your steering thumb!
-        if (activeTouchCount >= 2 && empCharge >= 100) {
-          triggerEMP();
-          return;
-        }
-      }
+      if (state !== 'playing' || e.pointerType === 'touch') return;
       targetPos = pointerPos(e);
       if (e.pointerType === 'mouse' && empCharge >= 100) triggerEMP();
     });
-    const decTouch = (e) => { if (e.pointerType === 'touch') activeTouchCount = Math.max(0, activeTouchCount - 1); };
-    window.addEventListener('pointerup', decTouch);
-    window.addEventListener('pointercancel', decTouch);
 
     window.addEventListener('keydown', (e) => {
       const tag = document.activeElement && document.activeElement.tagName;
@@ -1527,6 +1524,7 @@ window.HyperPulseEngine = (function () {
     };
     targetPos = null;
     keys = {};
+    joystick = { x: 0, y: 0 };
     orbs = [];
     hazards = [];
     lasers = [];
@@ -1584,6 +1582,12 @@ window.HyperPulseEngine = (function () {
 
   function stopToIdle() {
     state = 'idle';
+    joystick = { x: 0, y: 0 };
+  }
+
+  function setJoystick(x, y) {
+    joystick.x = Math.max(-1, Math.min(1, x || 0));
+    joystick.y = Math.max(-1, Math.min(1, y || 0));
   }
 
   return {
@@ -1593,6 +1597,7 @@ window.HyperPulseEngine = (function () {
     revive,
     togglePause,
     stopToIdle,
+    setJoystick,
     getState: () => state
   };
 })();

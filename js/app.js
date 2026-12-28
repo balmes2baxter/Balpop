@@ -44,6 +44,10 @@
   const barOd = document.getElementById('bar-od');
   const odPct = document.getElementById('od-pct');
   const btnEmpMobile = document.getElementById('btn-emp-mobile');
+  const btnEmpPad = document.getElementById('btn-emp-pad');
+  const empPadPct = document.getElementById('emp-pad-pct');
+  const btnPausePad = document.getElementById('btn-pause-pad');
+  const btnRestartPad = document.getElementById('btn-restart-pad');
 
   const rivalInfo = document.getElementById('rival-info');
   const rivalBar = document.getElementById('rival-bar');
@@ -208,6 +212,8 @@
       barEmp.style.width = `${emp}%`;
       empPct.textContent = `${emp}%`;
       btnEmpMobile.classList.toggle('ready', emp >= 100);
+      if (btnEmpPad) btnEmpPad.classList.toggle('ready', emp >= 100);
+      if (empPadPct) empPadPct.textContent = emp >= 100 ? 'LISTO' : `${emp}%`;
       lastHud.emp = emp;
     }
 
@@ -431,6 +437,7 @@
   function syncPauseBtn(st) {
     const btn = document.getElementById('btn-pause');
     if (btn) btn.textContent = st === 'paused' ? tr('resume') : tr('pause');
+    if (btnPausePad) btnPausePad.textContent = st === 'paused' ? '▶' : '⏸';
     if (st === 'playing') SDK.gameplayStart();
     else SDK.gameplayStop();
   }
@@ -655,6 +662,71 @@
     startNewRun();
   });
   btnEmpMobile.addEventListener('click', () => Engine.triggerEMP());
+  if (btnEmpPad) {
+    btnEmpPad.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      Engine.triggerEMP();
+    });
+  }
+  if (btnPausePad) btnPausePad.addEventListener('click', () => Engine.togglePause());
+  if (btnRestartPad) btnRestartPad.addEventListener('click', () => { Audio.click(); startNewRun(); });
+
+  // 360° Analog Virtual Joystick for Mobile Touch (zero finger on arena!)
+  (function initMobileJoystick() {
+    const zone = document.getElementById('joystick-zone');
+    const base = document.getElementById('joystick-base');
+    const knob = document.getElementById('joystick-knob');
+    if (!zone || !base || !knob) return;
+
+    let activeId = null;
+    const maxRadius = 42;
+
+    function updateStick(clientX, clientY) {
+      const rect = base.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+      knob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      Engine.setJoystick(dx / maxRadius, dy / maxRadius);
+    }
+
+    function resetStick() {
+      activeId = null;
+      base.classList.remove('active');
+      knob.style.transform = 'translate3d(0, 0, 0)';
+      Engine.setJoystick(0, 0);
+    }
+
+    zone.addEventListener('pointerdown', (e) => {
+      if (activeId !== null) return;
+      e.preventDefault();
+      activeId = e.pointerId;
+      try { zone.setPointerCapture(e.pointerId); } catch {}
+      base.classList.add('active');
+      updateStick(e.clientX, e.clientY);
+    });
+
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== activeId) return;
+      e.preventDefault();
+      updateStick(e.clientX, e.clientY);
+    });
+
+    zone.addEventListener('pointerup', (e) => {
+      if (e.pointerId !== activeId) return;
+      resetStick();
+    });
+    zone.addEventListener('pointercancel', (e) => {
+      if (e.pointerId !== activeId) return;
+      resetStick();
+    });
+  })();
 
   // Audio controls
   const btnMusic = document.getElementById('btn-music');
