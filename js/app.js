@@ -824,8 +824,11 @@
   });
   document.getElementById('go-retry').addEventListener('click', () => {
     Audio.click();
-    // Gentle midgame ad on CrazyGames every 3rd completed run
-    if (SDK.isCrazyGames() && runsCompleted > 0 && runsCompleted % 3 === 0) {
+    // Commercial / Midgame break on Poki (every retry; Poki auto-throttles) or CrazyGames (every 3rd run)
+    const shouldBreak =
+      (SDK.getProvider() === 'poki' && runsCompleted > 0) ||
+      (SDK.isCrazyGames() && runsCompleted > 0 && runsCompleted % 3 === 0);
+    if (shouldBreak) {
       modalGameOver.classList.add('hidden');
       SDK.requestAd('midgame', {
         onFinish: () => startNewRun()
